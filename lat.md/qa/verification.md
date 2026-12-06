@@ -33,6 +33,10 @@ The checks that prove the environment, the pinned build and the target contract.
 | the app is trimmed | list the vendored frontend | only the drill surface remains ([[lat.md/architecture/drill-surface]]) |
 | **the voice never dies while the slider is held** | `npm test`, against the dumped holds | every moment of every fixture word has a carrier sounding — no silence, and no step in the level ([[lat.md/specs/target-spec]]) |
 | **a stop's release is heard once per arrival** | drag the slider over a stop and back | the release sounds on arriving, not again while the hand stays, and again on a deliberate return |
+| **the emphasis is the engine's own, not a guess** | `bun test tests/emphasis.test.ts`, against the dumped trajectories | every phone's loudness comes from the frames the engine rendered, and no phone's number is invented |
+| **a stop's closure is silent and a vowel is not** | the same test, over all eight fixture words | the loudest phone in every word is a vowel, and a stop's level stays under half the loudest vowel's |
+| **the plan's stress agrees with the measured level** | the same test | the phone the plan marks as stressed is the loudest phone in the word |
+| **the ribbon is one line and one control** | open the target screen and drag the strip | one line carries the emphasis, the phone boundaries are dashed, the phone under the hand is named below the strip, the strip scrubs, and the arrow keys walk the phone boundaries |
 
 The Android mic check is the one that can invalidate the platform choice
 ([[lat.md/adr/0001-tauri-over-kotlin]]). It is deliberately first.

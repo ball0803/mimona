@@ -1,8 +1,7 @@
 import { usePhosphor } from "../usePhosphor.ts";
 import { Screen } from "../components/Screen.tsx";
 import { AnatomyView, type InfoFn, type OverlayFn } from "../components/AnatomyView.tsx";
-import { PhoneTimeline } from "./PhoneTimeline.tsx";
-import { PhoneSlider } from "./PhoneSlider.tsx";
+import { WordRibbon } from "./WordRibbon.tsx";
 import { SettingsRow } from "./SettingsRow.tsx";
 import { mouthIpa } from "./mouthIpa.ts";
 import { useStore } from "../store.ts";
@@ -55,11 +54,8 @@ export function TargetScreen() {
       <div className="drill-target-word">
         <WordCanvas />
       </div>
-      <div className="drill-target-slider">
-        <PhoneSlider />
-      </div>
-      <div className="drill-target-time">
-        <PhoneTimeline />
+      <div className="drill-target-ribbon">
+        <WordRibbon />
       </div>
       <div className="drill-target-mouth">
         <AnatomyView info={mouthInfo} showFormants={false} overlay={mouthOverlay} structure="mouth" crop={MOUTH_VIEW} />

@@ -13,7 +13,9 @@ export function usePhosphor(draw: (f: CanvasFrame) => void, opts: { sigma?: numb
   drawRef.current = draw;
   const { sigma, alpha } = opts;
   useEffect(() => {
-    const canvas = ref.current!;
+    const canvas = ref.current;
+    // a component that renders nothing on its first pass has no canvas to draw on yet
+    if (!canvas) return;
     const ctx = canvas.getContext("2d")!;
     const glow = new Glow(sigma, alpha);
     let w = 0, h = 0, dpr = 1;

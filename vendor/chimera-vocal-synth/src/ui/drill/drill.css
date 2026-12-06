@@ -61,6 +61,12 @@
       "measure"
       "score";
   }
+  /* the panels stack in one column from here, so the drill has to grow past the viewport instead
+     of squeezing them into it — otherwise the panels overlap each other */
+  .drill {
+    height: auto;
+    min-height: 100%;
+  }
 }
 
 /* a phone: everything the learner touches comes before everything they only watch (AGENTS.md).
@@ -161,18 +167,10 @@
   height: 100%;
 }
 
-/* the phoneme timeline */
-.drill-target-time {
-  position: relative;
+/* the word ribbon: the strip that is scrubbed, sounded and read at once */
+.drill-target-ribbon {
   flex: 0 0 auto;
-  height: 86px;
-}
-
-.drill-target-time canvas {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
+  padding: 4px 0 2px;
 }
 
 /* the mouth: the head in profile, in the target's articulation */
@@ -662,137 +660,78 @@
   color: var(--label-quiet);
 }
 
-/* ------------------------------------------------------------------ the phone slider */
+/* ------------------------------------------------------------------ the word ribbon */
 
-/* the word as a stretch of time, and the hand able to stop anywhere in it */
-.drill-target-slider {
-  flex: 0 0 auto;
-  padding: 10px 16px 8px;
-}
-
-.drill-slider {
+.drill-ribbon {
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: 4px;
 }
 
-/* the head: what the control is, and where the hand is */
-.drill-slider-head {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 12px;
-}
-
-.drill-slider-title {
-  font-size: 11px;
-  letter-spacing: 0.14em;
-  text-transform: uppercase;
-  color: var(--label-quiet);
-}
-
-/* the rail: the track the thumb runs on, and the flag that rides above it */
-.drill-slider-rail {
-  /* the thumb's own width, so the flag can be put exactly where the thumb is */
-  --thumb: 7px;
-  position: relative;
-  padding: 34px 6px 0;
-}
-
-/* the rail's input fills the rail's content box, so the thumb's travel and the flag's place are
-   one geometry */
-.drill-slider .drill-slider-rail input[type="range"] {
+/* the strip itself: the hand drags on it, so it takes the pointer and nothing else */
+.drill-ribbon-canvas {
   display: block;
   width: 100%;
-  margin: 0;
+  touch-action: none;
+  cursor: ew-resize;
 }
 
-/* the scrubber is about the sound, so the thumb is amber — the sound's colour, not the body's */
-.drill-slider .drill-slider-rail input[type="range"]::-webkit-slider-runnable-track {
-  background: linear-gradient(to right, var(--amber) 0, var(--amber) var(--pos, 0%), var(--line) var(--pos, 0%));
+.drill-ribbon-canvas:focus-visible {
+  outline: 1px solid var(--amber);
+  outline-offset: 2px;
 }
 
-.drill-slider .drill-slider-rail input[type="range"]::-moz-range-track {
-  background: var(--line);
-}
-
-.drill-slider .drill-slider-rail input[type="range"]::-moz-range-progress {
-  background: var(--amber);
-}
-
-.drill-slider .drill-slider-rail input[type="range"]::-webkit-slider-thumb {
-  width: 7px;
-  height: 13px;
-  margin-top: -6px;
-  border-radius: 0;
-  background: var(--amber);
-  border: 1px solid var(--amber);
-  box-shadow: 0 0 5px rgba(255, 179, 64, 0.45);
-}
-
-.drill-slider .drill-slider-rail input[type="range"]::-moz-range-thumb {
-  width: 7px;
-  height: 13px;
-  border-radius: 0;
-  background: var(--amber);
-  border: 1px solid var(--amber);
-  box-shadow: 0 0 5px rgba(255, 179, 64, 0.45);
-}
-
-/* the flag: the phone at the hand's place, sitting on the thumb.
-   The thumb runs from half a thumb past the rail's edge to half a thumb before the other end,
-   which is the same arithmetic the browser does, so the flag is on the thumb and not near it. */
-.drill-slider-flag {
-  position: absolute;
-  top: 0;
-  left: calc(6px + var(--thumb) / 2 + var(--r) * (100% - 12px - var(--thumb)));
-  transform: translateX(-50%);
+/* the readout: the phone under the hand, and how close the learner came to it */
+.drill-ribbon-read {
   display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 1px;
-  padding: 3px 7px 4px;
-  border: 1px solid var(--amber);
-  background: var(--inset);
-  pointer-events: none;
-  white-space: nowrap;
+  align-items: baseline;
+  gap: 12px;
+  padding: 0 16px;
+  min-height: 18px;
 }
 
-.drill-slider-flag-ipa {
+.drill-ribbon-phone {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 8px;
+}
+
+.drill-ribbon-ipa {
   font-size: 18px;
   line-height: 1;
   color: var(--amber);
 }
 
-.drill-slider-flag-kind {
+.drill-ribbon-kind,
+.drill-ribbon-ms,
+.drill-ribbon-stress {
   font-size: 11px;
-  letter-spacing: 0.1em;
+  letter-spacing: 0.08em;
   text-transform: uppercase;
   color: var(--label-quiet);
 }
 
-.drill-slider-read {
-  display: flex;
-  align-items: baseline;
-  gap: 12px;
-  min-height: 18px;
+/* the phone that carries the word's weight says so */
+.drill-ribbon-stress.is-on {
+  color: var(--amber);
 }
 
-.drill-slider-ms {
+.drill-ribbon-match {
   font-size: 11px;
   letter-spacing: 0.06em;
   color: var(--label-quiet);
 }
 
-/* how close the learner came to the model's target for this sound */
-.drill-slider-match {
-  font-size: 11px;
-  letter-spacing: 0.06em;
-  color: var(--label-quiet);
-}
-
-.drill-slider-match.is-off {
+.drill-ribbon-match.is-off {
   color: #ffe14d;
+}
+
+/* what the strip is for, said once, where the eye already is */
+.drill-ribbon-hint {
+  margin-left: auto;
+  font-size: 11px;
+  letter-spacing: 0.1em;
+  color: var(--label-quiet);
 }
 
 /* ------------------------------------------------------------------ the settings row */

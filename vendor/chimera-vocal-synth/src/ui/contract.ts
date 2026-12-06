@@ -44,7 +44,7 @@ export interface PhonemeTarget {
   t0: number;
   /** the phoneme's end, in seconds */
   t1: number;
-  /** the stress, 0 (unstressed) to 1 (primary), or null when the phoneme carries none */
+  /** the lexical stress: 0 unstressed, 1 primary, 2 secondary, or null when the phone carries none */
   stress: number | null;
   /** "vowel", "fricative", "stop", … — the engine's own classification */
   kind: string;

@@ -68,13 +68,37 @@ What the learner can do with the target's own audio, before recording.
 - **Slow play**: the same word at half speed, at the word's own pitch. It is a *render* at that
   speed, not the same samples played slower — resampling would drop the voice an octave, and the
   learner would be learning the wrong sound ([[lat.md/specs/target-spec]]).
-- **Scrub it**: the slider is the word's own clock in milliseconds, spanning the word's own phones.
-  The sound under the hand is the **carriers' own sound, held open** — the engine's own Breathe
-  mechanic, so what is heard at a position is that position's constant sound (a steady vowel, a
-  steady hiss) and not the phone being articulated over and over. The hand crossing into the next
-  phone crosses to that phone's sound; when the hand lets go the word plays on from there to its
-  end. The phone sounding at the hand's place is written above the thumb, so the consonant or
+- **Scrub it**: the **word ribbon** is the word's own clock in milliseconds, spanning the word's
+  own phones. The sound under the hand is the **carriers' own sound, held open** — the engine's own
+  Breathe mechanic, so what is heard at a position is that position's constant sound (a steady
+  vowel, a steady hiss) and not the phone being articulated over and over. The hand crossing into
+  the next phone crosses to that phone's sound; when the hand lets go the word plays on from there
+  to its end. The phone sounding at the hand's place is named below the strip, so the consonant or
   vowel and its place in the word are one thing.
+
+**The ribbon is one strip, and it is also the scrubber.** The slider and the phoneme timeline used
+to be two pieces; they are one now, because a learner asking "how long is this sound and how
+strong is it" was reading two separate displays and holding them together in their head.
+
+| What the ribbon shows | Where it comes from |
+| --- | --- |
+| **one line** — the word's emphasis over its own time | the engine's own output level, frame by frame |
+| the **dashed lines** — the phone boundaries | the plan's own `t0`/`t1` |
+| the width between two dashed lines | how long that phone lasts |
+| the height of the line between them | how strong that phone sounds |
+| an **underline** under the phone that carries the word's weight | the plan's own lexical stress, 0 / 1 / 2 |
+| the **phone names** below | the plan's own IPA |
+| the **milliseconds** under it | the plan's own time |
+
+The emphasis is **measured, not drawn**: it is the same render the learner is about to hear, so
+the shape on the screen is the shape in the sound. A stressed syllable is the tall part of the
+line, a weak schwa is a low hump, and a stop's closure is the line at the floor. The stress is
+underlined separately from the height, because a phone can be loud without carrying the word's
+weight, and a learner has to be able to tell those apart.
+
+The ribbon is also the control. The hand scrubs on it, and the arrow keys walk the phone
+boundaries, so the strip is usable without a mouse.
+
 
 **The voice never dies while the hand is on the word.** A stop's own steady sound is its closure,
 and a closure is silence, so a stop carries no voice of its own. Instead, the time a stop occupies
