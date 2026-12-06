@@ -1,0 +1,60 @@
+/*
+ * The app shell's own rules.
+ *
+ * The drill brings the design system: `vendor/chimera-vocal-synth/src/ui/styles.css` is the
+ * vector-display stylesheet (the tokens, the chrome, the screens), and the drill's own rules live
+ * in `vendor/chimera-vocal-synth/src/ui/drill/drill.css`. This file is only what the shell needs
+ * around them.
+ */
+
+:root {
+  color-scheme: dark;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body,
+#root {
+  height: 100%;
+  margin: 0;
+  padding: 0;
+}
+
+body {
+  background: #000;
+  color: #dfe6ef;
+  font-family: "Archivo", "Helvetica Neue", system-ui, sans-serif;
+  font-size: 14px;
+  line-height: 1.45;
+  -webkit-font-smoothing: antialiased;
+}
+
+.shell-error {
+  max-width: 42rem;
+  margin: 0 auto;
+  padding: 3rem 1.5rem;
+}
+
+.shell-error h1 {
+  font-size: 1.1rem;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  margin: 0 0 0.75rem;
+}
+
+.shell-error p {
+  color: #8fa3b8;
+  margin: 0 0 1rem;
+}
+
+.shell-error pre {
+  white-space: pre-wrap;
+  word-break: break-word;
+  color: #e8b96a;
+  font-family: ui-monospace, "SF Mono", Menlo, monospace;
+  font-size: 12px;
+}

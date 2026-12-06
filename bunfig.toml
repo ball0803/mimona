@@ -1,0 +1,7 @@
+# Bun's configuration for this project.
+#
+# THE TEST ROOT IS THIS PROJECT'S OWN TESTS: the vendored Chimera tree under `vendor/` carries its
+# own `tests/` directory, whose files need the wasm build of the engine and fail to import without
+# it. The root keeps `bun test` (and `npm test`) on this project's tests alone.
+[test]
+root = "./tests"

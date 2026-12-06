@@ -1,0 +1,525 @@
+//! The geometry commands and the catalogue over Tauri's real IPC boundary.
+//!
+//! WHY: the unit tests in `geometry.rs` call the Rust functions directly, so they cannot see a
+//! mismatch between the argument names the frontend sends (`sampleRate`, `modelId`) and the ones
+//! the command reads, nor a response key the TypeScript adapter does not declare. A mismatch like
+//! that only shows up in the packaged app, where it is hard to debug. These tests drive the very
+//! same commands through Tauri's IPC — the way the webview's `invoke` does — and check the JSON
+//! that comes back against the shapes `vendor/chimera-vocal-synth/src/ui/tauriEngine.ts` declares.
+//!
+//! WHERE: inside the crate, as a `#[cfg(test)]` module, rather than in `tests/`. `geometry` is a
+//! private module of the library, so an integration test in `tests/` could not reach the commands
+//! or the state without making them public — and widening the shipped library's public API for the
+//! sake of a test is a worse trade than keeping the test inside the crate.
+
+use std::sync::Mutex;
+
+use chimera::anatomy::human::NEUTRAL;
+use serde_json::{json, Value};
+
+use crate::{catalog, geometry};
+
+/// The sample rate the app runs at.
+const FS: f64 = 48_000.0;
+
+/// The mock app: the geometry commands and the catalogue registered, and the geometry state
+/// managed, exactly as `lib.rs` registers and manages them.
+fn mock_app() -> tauri::App<tauri::test::MockRuntime> {
+    tauri::test::mock_builder()
+        .manage(Mutex::new(geometry::GeometryState::new()))
+        .invoke_handler(tauri::generate_handler![
+            catalog::catalog,
+            geometry::airway_model,
+            geometry::airway_frame,
+            geometry::airway_areas,
+            geometry::airway_transfer,
+            geometry::drop_airway_model
+        ])
+        .build(tauri::test::mock_context(tauri::test::noop_assets()))
+        .expect("the mock app builds")
+}
+
+/// The mock webview the commands are invoked on.
+fn mock_webview(
+    app: &tauri::App<tauri::test::MockRuntime>,
+) -> tauri::WebviewWindow<tauri::test::MockRuntime> {
+    tauri::WebviewWindowBuilder::new(app, "main", Default::default())
+        .build()
+        .expect("the mock webview builds")
+}
+
+/// Call a command over IPC, the way the webview's `invoke` does.
+///
+/// The arguments are the JSON the frontend sends: camelCase keys, the values as the TypeScript
+/// adapter writes them.
+fn invoke(
+    webview: &tauri::WebviewWindow<tauri::test::MockRuntime>,
+    cmd: &str,
+    args: Value,
+) -> Result<Value, Value> {
+    let request = tauri::webview::InvokeRequest {
+        cmd: cmd.into(),
+        callback: tauri::ipc::CallbackFn(0),
+        error: tauri::ipc::CallbackFn(1),
+        url: if cfg!(any(windows, target_os = "android")) {
+            "http://tauri.localhost"
+        } else {
+            "tauri://localhost"
+        }
+        .parse()
+        .expect("a local URL"),
+        body: tauri::ipc::InvokeBody::Json(args),
+        headers: Default::default(),
+        invoke_key: tauri::test::INVOKE_KEY.to_string(),
+    };
+    tauri::test::get_ipc_response(webview, request)
+        .map(|body| body.deserialize::<Value>().expect("the response is JSON"))
+}
+
+/// The articulation of the female "i" vowel, as the frontend sends it: the neutral articulation
+/// with the calibrated vowel on top of it, in the camelCase the TypeScript type declares.
+fn vowel_artic() -> Value {
+    let mut artic = NEUTRAL;
+    let table = chimera::phonetics::planner::vowel_table();
+    if let Some(bodies) = table.get("female") {
+        if let Some(vowel) = bodies.get("i") {
+            for (key, x) in vowel.artic.iter() {
+                artic.set(key, x);
+            }
+        }
+    }
+    serde_json::to_value(artic).expect("the articulation as JSON")
+}
+
+/// The neutral articulation, as the frontend sends it.
+fn neutral_artic() -> Value {
+    serde_json::to_value(NEUTRAL).expect("the articulation as JSON")
+}
+
+/// Build a model over IPC and return its id.
+fn model_id(webview: &tauri::WebviewWindow<tauri::test::MockRuntime>) -> u64 {
+    let body = invoke(
+        webview,
+        "airway_model",
+        json!({ "body": "female", "sampleRate": FS }),
+    )
+    .expect("the model");
+    body["model"]
+        .as_u64()
+        .expect("the model carries an id")
+}
+
+#[test]
+fn airway_model_over_ipc_answers_the_frontend_shape() {
+    let app = mock_app();
+    let webview = mock_webview(&app);
+
+    let body = invoke(
+        &webview,
+        "airway_model",
+        json!({ "body": "female", "sampleRate": 48_000 }),
+    )
+    .expect("the model answers");
+
+    assert!(body.is_object(), "the answer is an object: {body}");
+    for key in [
+        "model",
+        "body",
+        "nPh",
+        "nOr",
+        "pharynxBranches",
+        "oralBranches",
+        "glottisPort",
+    ] {
+        assert!(body.get(key).is_some(), "the answer must have {key}: {body}");
+    }
+    assert!(body["model"].as_u64().is_some(), "the model has an id");
+    assert!(body["nPh"].as_u64().is_some(), "the pharynx has nodes");
+    assert!(body["nOr"].as_u64().is_some(), "the oral tube has nodes");
+    for tube in ["pharynxBranches", "oralBranches"] {
+        assert!(
+            body[tube]["base"].as_u64().is_some(),
+            "{tube} has a base: {body}"
+        );
+        assert!(body[tube]["n"].as_u64().is_some(), "{tube} has a count: {body}");
+    }
+    assert!(
+        body["glottisPort"].as_u64().is_some(),
+        "the glottis has a port: {body}"
+    );
+    // the body's own dimensions, as the frontend's `HumanBody` declares them
+    for key in [
+        "name",
+        "scale",
+        "pharynx",
+        "tongueRadius",
+        "lipWidth",
+        "foldLength",
+        "openPhase",
+    ] {
+        assert!(
+            body["body"].get(key).is_some(),
+            "the body must have {key}: {body}"
+        );
+    }
+}
+
+#[test]
+fn airway_model_over_ipc_accepts_the_body_the_frontend_sends() {
+    // the frontend's `BodyMix` is an object of the two weights (`{ female, child }`), not a
+    // preset name: the adapter sends `this.body` as it is
+    let app = mock_app();
+    let webview = mock_webview(&app);
+
+    let named = invoke(
+        &webview,
+        "airway_model",
+        json!({ "body": "female", "sampleRate": FS }),
+    )
+    .expect("the named body answers");
+    let mixed = invoke(
+        &webview,
+        "airway_model",
+        json!({ "body": { "female": 1.0, "child": 0.0 }, "sampleRate": FS }),
+    )
+    .expect("the mixed body answers");
+
+    assert_eq!(
+        named["body"], mixed["body"],
+        "the name and the weights name the same body"
+    );
+    assert_eq!(
+        named["nPh"], mixed["nPh"],
+        "the name and the weights give the same tube"
+    );
+    assert_eq!(
+        named["model"], mixed["model"],
+        "the same body and rate give the same model"
+    );
+}
+
+#[test]
+fn airway_frame_over_ipc_answers_the_camel_case_frame_keys() {
+    let app = mock_app();
+    let webview = mock_webview(&app);
+    let id = model_id(&webview);
+
+    let frame = invoke(
+        &webview,
+        "airway_frame",
+        json!({ "modelId": id, "artic": neutral_artic() }),
+    )
+    .expect("the frame answers");
+
+    assert!(frame.is_object(), "the answer is an object: {frame}");
+    for key in [
+        "outer",
+        "inner",
+        "tongue",
+        "velum",
+        "upperLip",
+        "lowerLip",
+        "upperTeeth",
+        "lowerTeeth",
+        "jawBone",
+        "epiglottis",
+        "nasalCavity",
+        "glottis",
+        "grid",
+        "length",
+        "pharynxLength",
+        "teethS",
+        "lipS",
+        "velumPort",
+        "lipArea",
+        "tongueCenter",
+        "tongueRadius",
+        "tip",
+        "splitIndex",
+    ] {
+        assert!(frame.get(key).is_some(), "the frame must have {key}: {frame}");
+    }
+    let outer = frame["outer"]
+        .as_array()
+        .expect("the outer wall is an array of points");
+    assert!(!outer.is_empty(), "the outer wall has points");
+    for point in outer {
+        assert!(
+            point.get("x").and_then(serde_json::Value::as_f64).is_some(),
+            "a point has an x: {point}"
+        );
+        assert!(
+            point.get("y").and_then(serde_json::Value::as_f64).is_some(),
+            "a point has a y: {point}"
+        );
+    }
+    assert!(
+        frame["pharynxLength"].as_f64().unwrap_or(0.0) > 0.0,
+        "the frame has a pharynx length: {frame}"
+    );
+}
+
+#[test]
+fn airway_areas_over_ipc_answers_the_camel_case_area_keys() {
+    let app = mock_app();
+    let webview = mock_webview(&app);
+    let id = model_id(&webview);
+
+    let areas = invoke(
+        &webview,
+        "airway_areas",
+        json!({ "modelId": id, "artic": neutral_artic() }),
+    )
+    .expect("the areas answer");
+
+    for key in ["phAreas", "orAreas", "phLen", "orLen"] {
+        assert!(areas.get(key).is_some(), "the answer must have {key}: {areas}");
+    }
+    for (label, key) in [("pharyngeal", "phAreas"), ("oral", "orAreas")] {
+        let xs = areas[key]
+            .as_array()
+            .unwrap_or_else(|| panic!("{key} is an array: {areas}"));
+        assert!(!xs.is_empty(), "{label} areas are not empty");
+        for x in xs {
+            let x = x
+                .as_f64()
+                .unwrap_or_else(|| panic!("a {label} area is a number: {x}"));
+            assert!(x.is_finite(), "a {label} area must be finite, got {x}");
+            assert!(x >= 0.0, "a {label} area must not be negative, got {x}");
+        }
+    }
+    assert!(
+        areas["phLen"].as_f64().unwrap_or(0.0) > 0.0,
+        "the pharynx has a length: {areas}"
+    );
+    assert!(
+        areas["orLen"].as_f64().unwrap_or(0.0) > 0.0,
+        "the oral tube has a length: {areas}"
+    );
+}
+
+#[test]
+fn airway_transfer_over_ipc_answers_360_frequencies_with_a_vowels_formants() {
+    let app = mock_app();
+    let webview = mock_webview(&app);
+    let id = model_id(&webview);
+
+    let transfer = invoke(
+        &webview,
+        "airway_transfer",
+        json!({ "modelId": id, "artic": vowel_artic() }),
+    )
+    .expect("the transfer function answers");
+
+    for key in ["freqs", "db", "formants"] {
+        assert!(
+            transfer.get(key).is_some(),
+            "the answer must have {key}: {transfer}"
+        );
+    }
+    let freqs = transfer["freqs"]
+        .as_array()
+        .unwrap_or_else(|| panic!("freqs is an array: {transfer}"));
+    let db = transfer["db"]
+        .as_array()
+        .unwrap_or_else(|| panic!("db is an array: {transfer}"));
+    assert_eq!(freqs.len(), 360, "there are 360 frequencies");
+    assert_eq!(db.len(), 360, "there are 360 responses");
+
+    let first = freqs[0].as_f64().unwrap_or(0.0);
+    let last = freqs[359].as_f64().unwrap_or(0.0);
+    assert!((first - 60.0).abs() < 1e-9, "the first frequency is 60 Hz: {first}");
+    assert!(
+        (last - 8000.0).abs() < 1e-6,
+        "the last frequency is 8000 Hz: {last}"
+    );
+    for f in freqs {
+        let f = f.as_f64().unwrap_or(0.0);
+        assert!(f.is_finite() && f > 0.0, "a frequency is positive: {f}");
+    }
+    for d in db {
+        let d = d.as_f64().unwrap_or(f64::NAN);
+        assert!(d.is_finite(), "a response is finite: {d}");
+    }
+
+    let formants = transfer["formants"]
+        .as_array()
+        .unwrap_or_else(|| panic!("formants is an array: {transfer}"));
+    assert!(!formants.is_empty(), "a vowel has formant peaks");
+    assert!(formants.len() <= 5, "at most five formants are reported");
+    for formant in formants {
+        let f = formant.as_f64().unwrap_or(0.0);
+        assert!(f.is_finite(), "a formant is finite: {f}");
+        assert!(
+            (150.0..=8000.0).contains(&f),
+            "a formant is between 150 Hz and 8 kHz, got {f}"
+        );
+    }
+    // the formants of a front vowel sit in the vowel space the frontend draws
+    let f1 = formants[0].as_f64().unwrap_or(0.0);
+    assert!(
+        (250.0..=450.0).contains(&f1),
+        "the first formant of /i/ is near 300 Hz, got {f1}"
+    );
+    let f2 = formants[1].as_f64().unwrap_or(0.0);
+    assert!(
+        (1800.0..=3200.0).contains(&f2),
+        "the second formant of /i/ is near 2300 Hz, got {f2}"
+    );
+}
+
+#[test]
+fn an_unknown_model_over_ipc_is_an_error_not_a_panic() {
+    let app = mock_app();
+    let webview = mock_webview(&app);
+
+    let error = invoke(
+        &webview,
+        "airway_frame",
+        json!({ "modelId": 9_999, "artic": neutral_artic() }),
+    )
+    .expect_err("an unknown model is an error");
+
+    assert!(error.is_string(), "the error is a string: {error}");
+    let message = error.as_str().unwrap_or_default();
+    assert!(
+        message.contains("9999"),
+        "the error names the model: {message}"
+    );
+}
+
+#[test]
+fn a_bad_sample_rate_over_ipc_is_an_error_not_a_panic() {
+    let app = mock_app();
+    let webview = mock_webview(&app);
+
+    for rate in [json!(0), json!(-1), json!(1_000_000.0)] {
+        let error = invoke(
+            &webview,
+            "airway_model",
+            json!({ "body": "female", "sampleRate": rate }),
+        )
+        .expect_err("a bad sample rate is an error");
+        assert!(error.is_string(), "the error is a string: {error}");
+    }
+}
+
+#[test]
+fn a_dropped_model_over_ipc_is_gone() {
+    let app = mock_app();
+    let webview = mock_webview(&app);
+    let id = model_id(&webview);
+
+    invoke(
+        &webview,
+        "drop_airway_model",
+        json!({ "modelId": id }),
+    )
+    .expect("the model drops");
+
+    let error = invoke(
+        &webview,
+        "airway_frame",
+        json!({ "modelId": id, "artic": neutral_artic() }),
+    )
+    .expect_err("a dropped model's id is invalid");
+    assert!(error.is_string(), "the error is a string: {error}");
+}
+
+#[test]
+fn catalog_over_ipc_answers_the_frontend_catalogue_shape() {
+    let app = mock_app();
+    let webview = mock_webview(&app);
+
+    let catalogue = invoke(&webview, "catalog", json!({})).expect("the catalogue answers");
+
+    assert!(catalogue.is_object(), "the answer is an object: {catalogue}");
+    for key in ["neutral", "articKeys", "vowels", "vowelTargets"] {
+        assert!(
+            catalogue.get(key).is_some(),
+            "the answer must have {key}: {catalogue}"
+        );
+    }
+
+    let keys = catalogue["articKeys"]
+        .as_array()
+        .unwrap_or_else(|| panic!("articKeys is an array: {catalogue}"));
+    assert_eq!(keys.len(), 17, "seventeen articulators");
+    assert_eq!(keys.first().and_then(|k| k.as_str()), Some("jaw"));
+    assert_eq!(keys.last().and_then(|k| k.as_str()), Some("dorsum"));
+
+    let vowels = catalogue["vowels"]
+        .as_array()
+        .unwrap_or_else(|| panic!("vowels is an array: {catalogue}"));
+    let ipas: Vec<&str> = vowels
+        .iter()
+        .filter_map(|v| v["ipa"].as_str())
+        .collect();
+    assert!(ipas.contains(&"i"), "the reference vowels have i");
+    assert!(ipas.contains(&"ɑ"), "the reference vowels have ɑ");
+
+    let female_i = &catalogue["vowelTargets"]["female"]["i"];
+    assert!(
+        female_i["formants"]
+            .as_array()
+            .is_some_and(|f| f.len() == 3),
+        "the female i carries three formants: {female_i}"
+    );
+    assert!(
+        female_i["artic"].is_object(),
+        "the female i carries its articulators: {female_i}"
+    );
+
+    // the neutral articulation is the full one, in the camelCase the frontend's type declares
+    let neutral = catalogue["neutral"]
+        .as_object()
+        .unwrap_or_else(|| panic!("neutral is an object: {catalogue}"));
+    for key in [
+        "jaw",
+        "tbX",
+        "tbY",
+        "ttX",
+        "ttY",
+        "ttCurl",
+        "root",
+        "lipAp",
+        "lipProt",
+        "lipWidth",
+        "labiodental",
+        "velum",
+        "larynx",
+        "epilarynx",
+        "ventricular",
+        "lateral",
+        "dorsum",
+    ] {
+        assert!(
+            neutral.get(key).is_some(),
+            "the neutral must have {key}: {neutral:?}"
+        );
+    }
+}
+
+#[test]
+fn the_frontend_argument_names_are_camel_case() {
+    let app = mock_app();
+    let webview = mock_webview(&app);
+
+    // the Rust argument is `sample_rate`; the frontend sends `sampleRate`, and only that
+    let error = invoke(
+        &webview,
+        "airway_model",
+        json!({ "body": "female", "sample_rate": FS }),
+    )
+    .expect_err("the snake_case argument name is not accepted");
+    assert!(error.is_string(), "the error is a string: {error}");
+
+    // the Rust argument is `model_id`; the frontend sends `modelId`, and only that
+    let error = invoke(
+        &webview,
+        "airway_frame",
+        json!({ "model_id": 0, "artic": neutral_artic() }),
+    )
+    .expect_err("the snake_case argument name is not accepted");
+    assert!(error.is_string(), "the error is a string: {error}");
+}

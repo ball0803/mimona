@@ -1,0 +1,12 @@
+#!/usr/bin/env bash
+# .githooks/pre-push — the lat.md graph gate on push.
+#
+# Warn-only, same as pre-commit. Set SKIP_LAT_CHECK=1 to skip entirely.
+
+set -uo pipefail
+
+REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+cd "$REPO_ROOT"
+
+bash scripts/lat-check.sh || true
+exit 0

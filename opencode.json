@@ -1,0 +1,10 @@
+{
+  "$schema": "https://opencode.ai/config.json",
+  "mcp": {
+    "lat-md": {
+      "type": "local",
+      "command": ["npx", "--yes", "lat.md@0.13.14", "mcp"],
+      "enabled": true
+    }
+  }
+}

@@ -1,0 +1,19 @@
+#!/usr/bin/env bash
+# .githooks/pre-commit — the lat.md graph gate on commit.
+#
+# Warn-only: the hook prints the problem and lets the commit through. The
+# blocking gate is `lat check` in CI, added when the repo grows a pipeline.
+# Set SKIP_LAT_CHECK=1 to skip entirely.
+
+set -uo pipefail
+
+REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+cd "$REPO_ROOT"
+
+# Only run when graph files are in the staged set.
+if ! git diff --cached --name-only | grep -qE "^(lat\.md/|scripts/lat-check\.sh|AGENTS\.md)"; then
+  exit 0
+fi
+
+bash scripts/lat-check.sh || true
+exit 0

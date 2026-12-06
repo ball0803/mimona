@@ -1,0 +1,10 @@
+{
+  "extends": "../vendor/chimera-vocal-synth/tsconfig.json",
+  "compilerOptions": {
+    "typeRoots": [
+      "../vendor/chimera-vocal-synth/node_modules/@types",
+      "../node_modules/@types"
+    ]
+  },
+  "include": ["."]
+}

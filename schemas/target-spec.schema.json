@@ -1,0 +1,110 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://app.phoneme.coach/schemas/target-spec.schema.json",
+  "title": "Phoneme Coach target spec",
+  "description": "What the app knows about the thing the learner is asked to say: the audio, the exact phoneme timings, and the model's own parameters for those phonemes. Produced by the Rust core from one Chimera Plan, so the three cannot disagree.",
+  "type": "object",
+  "required": ["version", "word", "body", "sampleRate", "totalDurationS", "phonemes"],
+  "additionalProperties": false,
+  "properties": {
+    "version": {
+      "const": 1,
+      "description": "The contract version. A consumer rejects an unknown version rather than guessing."
+    },
+    "word": {
+      "type": "string",
+      "minLength": 1,
+      "description": "The English word that was planned."
+    },
+    "body": {
+      "enum": ["male", "female", "child"],
+      "description": "The body's preset."
+    },
+    "focus": {
+      "type": ["string", "null"],
+      "description": "The phoneme the drill is about. Must be present in phonemes. Fixed per item."
+    },
+    "sampleRate": {
+      "const": 48000,
+      "description": "The engine's sample rate. The audio is mono at this rate."
+    },
+    "totalDurationS": {
+      "type": "number",
+      "exclusiveMinimum": 0,
+      "description": "Total length of the rendered utterance, including the tail."
+    },
+    "phonemes": {
+      "type": "array",
+      "minItems": 1,
+      "items": { "$ref": "#/$defs/phoneme" }
+    }
+  },
+  "$defs": {
+    "phoneme": {
+      "type": "object",
+      "required": ["ipa", "t0", "t1", "kind", "targets"],
+      "additionalProperties": false,
+      "properties": {
+        "ipa": {
+          "type": "string",
+          "minLength": 1,
+          "description": "The phoneme as the planner renders it. This can differ from the lexicon's IPA: the planner expands the r-coloured vowel ɚ to ɝ, which is the vowel the model actually renders."
+        },
+        "t0": {
+          "type": "number",
+          "minimum": 0,
+          "description": "The phoneme's onset, in seconds from the start of the utterance."
+        },
+        "t1": {
+          "type": "number",
+          "minimum": 0,
+          "description": "The phoneme's end, in seconds from the start of the utterance."
+        },
+        "stress": {
+          "type": ["integer", "null"],
+          "minimum": 0,
+          "maximum": 2,
+          "description": "Lexical stress: 0 unstressed, 1 primary, 2 secondary."
+        },
+        "kind": {
+          "type": "string",
+          "description": "The phoneme's class, as the planner labels it."
+        },
+        "targets": { "$ref": "#/$defs/targets" },
+        "durationTargetS": {
+          "type": ["number", "null"],
+          "exclusiveMinimum": 0,
+          "description": "The phoneme's default duration target, in seconds."
+        }
+      }
+    },
+    "targets": {
+      "type": "object",
+      "required": ["dominant", "areaCm2", "formantsHz", "artic"],
+      "additionalProperties": false,
+      "properties": {
+        "dominant": {
+          "type": "array",
+          "items": { "type": "string" },
+          "description": "The articulators this phoneme controls strongly — the ones the learner is asked to move. Empty for vowels, whose targets come from the vowel table."
+        },
+        "areaCm2": {
+          "type": ["number", "null"],
+          "exclusiveMinimum": 0,
+          "description": "The target constriction area in cm². Only the fricatives are calibrated to one, so this is null for stops, nasals, liquids and approximants — those are coached with articulator coordinates and duration instead."
+        },
+        "formantsHz": {
+          "type": "array",
+          "items": { "type": "number", "exclusiveMinimum": 0 },
+          "maxItems": 3,
+          "description": "F1, F2, F3 in Hz. Present for vowels only."
+        },
+        "artic": {
+          "type": "object",
+          "additionalProperties": { "type": "number" },
+          "description": "Articulator coordinates in centimetres, keyed by articulator name: jaw, tbX, tbY, ttX, ttY, ttCurl, root, lipAp, lipProt, lipWidth, labiodental, velum, larynx, epilarynx, ventricular, lateral, dorsum."
+        }
+      }
+    }
+  }
+}

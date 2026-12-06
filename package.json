@@ -1,0 +1,46 @@
+{
+  "name": "phoneme-coach",
+  "private": true,
+  "version": "0.1.0",
+  "license": "MIT",
+  "description": "ELSA-style English pronunciation coach built on the Chimera physical-model voice synthesiser.",
+  "type": "module",
+  "scripts": {
+    "dev": "tauri dev",
+    "dev:vite": "vite",
+    "build": "tauri build",
+    "build:vite": "tsc --noEmit && vite build",
+    "tauri": "tauri",
+    "android:init": "tauri android init",
+    "android:dev": "tauri android dev",
+    "android:build": "tauri android build",
+    "test": "bun test tests",
+    "typecheck": "tsc --noEmit",
+    "typecheck:frontend": "tsc --noEmit --project vendor/chimera-vocal-synth/tsconfig.json",
+    "typecheck:tests": "tsc --noEmit --project tests/tsconfig.json",
+    "fixtures": "cargo test --manifest-path src-tauri/Cargo.toml fixtures -- --nocapture",
+    "lat:check": "lat check",
+    "lat:locate": "lat locate",
+    "lat:section": "lat section",
+    "lat:refs": "lat refs",
+    "lat:search": "lat search",
+    "lat:reindex": "lat reindex",
+    "lint:all": "npm run typecheck && npm run typecheck:frontend && npm run typecheck:tests && npm run lat:check && npm test"
+  },
+  "dependencies": {
+    "@tauri-apps/api": "^2.9.0",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "zustand": "^5.0.16"
+  },
+  "devDependencies": {
+    "@tauri-apps/cli": "^2.13.0",
+    "@types/node": "^26.6.11",
+    "@types/react": "^19.3.0",
+    "@types/react-dom": "^19.3.0",
+    "@vitejs/plugin-react": "^6.2.1",
+    "lat.md": "0.13.14",
+    "typescript": "^5.9.2",
+    "vite": "^8.3.6"
+  }
+}
