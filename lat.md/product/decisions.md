@@ -127,11 +127,12 @@ that answer.
 
 Where the attempt history, the dictionary and the progress are stored.
 
-SQLite inside the Tauri core is recommended, and the task already exists: **T1.5**, not started
-([[lat.md/plans/work-plan]]). The alternative — files in the app's data directory — is easier to
-inspect and harder to query, and the recurring-problem detector needs queries across attempts,
-phones and words. Storage that stays local also keeps the data-portability principle honest,
-because the store's schema is the platform's own and not a provider's.
+SQLite inside the Tauri core is recommended, and it is what **T1.5** built
+([[lat.md/plans/work-plan]], [[lat.md/architecture/store]]). The alternative — files in the app's
+data directory — is easier to inspect and harder to query, and the recurring-problem detector needs
+queries across attempts, phones and words. Storage that stays local also keeps the
+data-portability principle honest, because the store's schema is the platform's own and not a
+provider's.
 
 ### D13 — Is the internal representation IPA, or a feature system?
 

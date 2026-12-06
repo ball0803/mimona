@@ -247,6 +247,10 @@ behaviour on Android. Returning `Allow` does not skip the OS dialog.
 SQLite, in the platform's app data directory: attempts, scores, recordings, and per-phone
 curriculum progress. No accounts and no sync in v1 ([[lat.md/product/intent]]).
 
+The store is Rust, in the core, and it opens its database lazily on first use, so a machine
+that cannot write to its data folder still starts the app and says so when the store is used.
+The schema, the append-only rules and the four commands are in [[lat.md/architecture/store]].
+
 ## Risks
 
 The things most likely to go wrong on this platform, and what we do about them.

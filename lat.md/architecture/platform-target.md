@@ -170,7 +170,10 @@ The durable state, and the thing the vision's dictionary is made of.
 that appears in the assessments of several saved words is a recurring problem, and the lesson
 recommendation follows from it. This is why the store is the first thing to build.
 
-The task for this already exists and is not started: **T1.5** in [[lat.md/plans/work-plan]].
+The store's first slice is built: **T1.5** in [[lat.md/plans/work-plan]] gave the app a durable
+SQLite store of attempts, scorecards, recordings and per-phone progress
+([[lat.md/architecture/store]]). The dictionary's own tables — `words`, `imports`,
+`word_progress`, `phone_mastery` — are still to come, and the drill still does not call the store.
 
 ## Layer 6 — content packages
 

@@ -22,6 +22,10 @@ Absence was established by search, not by assumption: the whole repository was s
 `language`, `accent`, `tone`, `mora` and `pitch accent`, and each of those searches is reported as
 a finding below.
 
+`rusqlite`, `sqlite` and `CREATE TABLE` now hit, in the Rust core's learner store
+([[lat.md/architecture/store]]), which **T1.5** built. The findings below are read against that
+store and against the frontend, which still does not call it.
+
 ## The status vocabulary
 
 Four states, used consistently in this document.
@@ -34,10 +38,10 @@ Four states, used consistently in this document.
 | **Missing** | not built; no code, no data, no contract |
 
 A fifth state appears in this repository and needs naming, because the graph describes things that
-are not built: **described, not built**. The architecture documents list a SQLite store
-([[lat.md/architecture/overview]]) and a Python scoring service
-([[lat.md/architecture/scoring-service]]) that have no code. They are designs, and this document
-treats them as designs.
+are not built: **described, not built**. The architecture documents list a Python scoring service
+([[lat.md/architecture/scoring-service]]) that has no code. It is a design, and this document treats
+it as a design. The SQLite store is no longer in this state: **T1.5** built it, in the Rust core
+([[lat.md/architecture/store]]).
 
 ## The foundation, capability by capability
 
@@ -71,13 +75,14 @@ None of the vision's three pillars has any implementation.
 
 | Pillar | Status | Evidence |
 | --- | --- | --- |
-| **Personal pronunciation dictionary** | Missing | there is no persistence of any kind: the whole repository was searched for `rusqlite`, `sqlx`, `diesel`, `CREATE TABLE`, `sqlite`, `localStorage`, `sessionStorage` and `indexedDB`, and none of them appears in application code. The only word list is the hardcoded eight-word array `DRILL_ITEMS` (`items.ts:33-98`), and there is no search, no history and no attempt store |
+| **Personal pronunciation dictionary** | Missing | the durable store exists in the Rust core — **T1.5** built it ([[lat.md/architecture/store]]) — but the frontend never calls it: no `record_attempt` anywhere in `src/` or `vendor/`, so nothing is saved, and `localStorage`, `sessionStorage` and `indexedDB` appear nowhere. The only word list is the hardcoded eight-word array `DRILL_ITEMS` (`items.ts:33-98`), and there is no search and no history |
 | **Exercise runtime** | Missing | the drill has exactly one exercise shape — hear, slow, scrub, record, measure. There is no perception exercise, no application exercise, no lesson structure and no exercise package; the search for `lesson` and `exercise` across the frontend and the Rust core finds nothing but this document and the vision |
 | **Curriculum system** | Missing | the curriculum exists as prose in [[lat.md/product/curriculum]] and as the hardcoded array `DRILL_ITEMS`, which is derived into `FOCUS_PHONES` (`items.ts:106-115`). There are no prerequisites, no levels, no review scheduling and no recommendation logic |
 
-The one attempt-related thing that does exist is a single in-memory `attempt` slot in the store
-(`store.ts:123`), overwritten on every recording (`store.ts:576`). The vision's requirement that
-previous attempts are never overwritten is exactly what is missing.
+The one attempt-related thing the app itself does is keep a single in-memory `attempt` slot in the
+frontend store (`store.ts:123`), overwritten on every recording (`store.ts:576`). The durable
+attempt history now exists in the Rust core, but nothing in the app writes to it yet, so the
+vision's requirement that previous attempts are never overwritten is still missing in the drill.
 
 ## Language independence: where the English coupling lives
 
@@ -152,7 +157,7 @@ The vision wants three layers. Here is what each holds today.
 
 | Layer | Status | Evidence |
 | --- | --- | --- |
-| **Shared infrastructure** — capture, processing, segmentation, alignment, scoring plumbing, attempt history, comparison | Partial | capture and processing exist in the browser (`mic.ts`); segmentation is a level threshold (`attempt.ts:182-198`); **alignment does not exist** — no CTC, no MFA, no `wav2vec` anywhere in the repository, and no ASR crate in `Cargo.lock`; **attempt history does not exist** |
+| **Shared infrastructure** — capture, processing, segmentation, alignment, scoring plumbing, attempt history, comparison | Partial | capture and processing exist in the browser (`mic.ts`); segmentation is a level threshold (`attempt.ts:182-198`); **alignment does not exist** — no CTC, no MFA, no `wav2vec` anywhere in the repository, and no ASR crate in `Cargo.lock`; **attempt history exists in the Rust core** — the store keeps every attempt append-only (**T1.5**) — **but the drill never calls it**, so the app still keeps one attempt in memory |
 | **Language-specific intelligence** — phoneme recognition, the language's rules, phonetic analysis, prosody | Missing | the only measurement is a nearest-neighbour over the catalogue's vowel table (`attempt.ts:154-170`) |
 | **External providers** — ASR, forced alignment, phoneme recognition, assessment | Missing | the scoring service is specified in [[lat.md/specs/scoring-spec]] and mirrored in the frontend contract, but **there is no service code**: the search for `*.py` outside `.venv` returns nothing, and `vite.config.ts` watch-ignores a `scoring-service/` directory that does not exist |
 | **Provider pluggability** | Missing | nothing defines a provider interface; the frontend talks to one imagined HTTP service with a hardcoded URL shape |
@@ -229,11 +234,13 @@ distinguish acoustic accuracy from intelligibility from model confidence. Today 
 one reference and no confidence notion. *Cost:* this is the long pole, and it is the same long pole
 the existing work plan already carries — see [[lat.md/plans/work-plan]] Phase 2 and 3.
 
-**C8 — The store is a single in-memory slot per attempt.** `attempt` is one field
-(`store.ts:123`) overwritten on each recording (`store.ts:576`), and nothing is persisted. The
-vision's dictionary, its attempt history, its progress and its review scheduling all need durable
-state. The task for this already exists and is not started: **T1.5**, the SQLite store. *Cost:*
-one task, and it gates three pillars.
+**C8 — The store keeps one attempt in memory, and nothing in the app reaches the durable store.**
+`attempt` is one field (`store.ts:123`) overwritten on each recording (`store.ts:576`), and the
+drill never calls the Rust store, so nothing the learner does is persisted. The vision's
+dictionary, its attempt history, its progress and its review scheduling all need durable state,
+and that state now exists: **T1.5** built it ([[lat.md/architecture/store]]). What is missing is
+the call — the drill has to record its attempts, and that is **T4.1** and **T4.8**. *Cost:* a
+call, not a subsystem.
 
 **C9 — The contract's version rule will not survive the vision.** The rule is "bumped only for a
 breaking change; additive fields do not bump it" (`lat.md/specs/target-spec.md:9`), and
@@ -263,7 +270,7 @@ The facts that bound what any plan can promise.
 | --- | --- | --- |
 | **The engine is vendored and pinned** | Chimera at `bd269c5d13e9dd04c099deec5fff769ccc5f52c43`; `crates/chimera/` is never modified | language-specific phonetics cannot go in the engine. They go in a pack, in the app |
 | **The Android microphone is still undeclared** | `RECORD_AUDIO` is absent from the manifest; **T1.3** is not started ([[lat.md/plans/work-plan]]) | every "record on a phone" claim is unproven, and the vision's Step 6 depends on recording |
-| **No persistence exists** | **T1.5** is not started | three of the vision's pillars are blocked on one task |
+| **Nothing the learner does is persisted** | the durable store exists (**T1.5**) but the drill never calls it, so the app's own attempts are still lost | three of the vision's pillars are blocked on **T4.1** and **T4.8**, not on a task that has to be written |
 | **No scoring service exists** | no Python source outside `.venv`; the service is a specification | the vision's Step 6 "useful feedback" and the whole of Phase 6 are blocked on the existing Phases 2–3 |
 | **The reference corpus is English and narrow** | TSP: 23 speakers, 72 sentences, BSD; the norms do not exist yet | the curriculum can only be as wide as the norms, and no second language has norms at all |
 | **Lexicon licences travel with the data** | CMUdict is bundled as a Tauri resource; `mandarin.txt.gz` is MIT-licensed pinyin data; both licences live in the vendor tree | a pack's lexicon must carry its licence into the package manifest — which the vision already requires |
@@ -299,7 +306,7 @@ One line per phase, with the reason.
 | Vision phase | Verdict | Why |
 | --- | --- | --- |
 | **1 — Establish the pronunciation foundation** | **Partly met** | synthesis, playback, scrubbing, capture, the live mouth and a vowel comparison are shipped; alignment, scoring, native norms, attempt history, pause, loop, syllable view and stress display are not |
-| **2 — Personal pronunciation dictionary** | **Not started** | no persistence at all; blocked on T1.5 |
+| **2 — Personal pronunciation dictionary** | **Not started** | the durable store exists (**T1.5**) but the app never writes to it; the dictionary's own tables are a later task |
 | **3 — Exercise runtime** | **Not started** | no exercise template of any kind |
 | **4 — Curriculum system** | **Not started** | a hardcoded word array is not a curriculum system |
 | **5 — Language packs and dictionary import** | **Not started** | but the engine already has the front-end/back-end split and seven front ends, so the architecture is nearer than the app is |

@@ -22,12 +22,16 @@ flate2 = "1"
 # The Chimera core, vendored and pinned to bd269c5d13e9dd04c099eec5fff769ccc5f52c43.
 # See lat.md/research/chimera-capabilities.md for what the app uses from it.
 chimera = { path = "../vendor/chimera-vocal-synth/crates/chimera" }
+rusqlite = { version = "0.40.2", features = ["bundled"] }
+base64 = "0.23.1"
+ulid = "3.0.0"
 
 [dev-dependencies]
 # Tauri's own IPC test harness (`tauri::test::mock_builder`, `tauri::test::get_ipc_response`)
 # lives behind its `test` feature. As a dev-dependency the feature is enabled only when a test
 # target is built, so the shipped build compiles `tauri` exactly as before.
 tauri = { version = "2", features = ["test"] }
+tempfile = "3.27.0"
 
 [features]
 # Tauri's own convention: `default` is the desktop build, `custom-protocol` the packaged one.

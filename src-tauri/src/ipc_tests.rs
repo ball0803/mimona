@@ -17,7 +17,7 @@ use std::sync::Mutex;
 use chimera::anatomy::human::NEUTRAL;
 use serde_json::{json, Value};
 
-use crate::{catalog, geometry};
+use crate::{catalog, geometry, store};
 
 /// The sample rate the app runs at.
 const FS: f64 = 48_000.0;
@@ -522,4 +522,206 @@ fn the_frontend_argument_names_are_camel_case() {
     )
     .expect_err("the snake_case argument name is not accepted");
     assert!(error.is_string(), "the error is a string: {error}");
+}
+
+/// The mock app for the store's commands, with a store over a folder of its own.
+fn mock_store_app(folder: &std::path::Path) -> tauri::App<tauri::test::MockRuntime> {
+    tauri::test::mock_builder()
+        .manage(store::Store::new(folder.to_path_buf()))
+        .invoke_handler(tauri::generate_handler![
+            store::record_attempt,
+            store::list_attempts,
+            store::attempt_phones,
+            store::phone_progress
+        ])
+        .build(tauri::test::mock_context(tauri::test::noop_assets()))
+        .expect("the mock app builds")
+}
+
+/// The scorecard the frontend sends: the service's own contract, so snake_case.
+fn scorecard_json() -> Value {
+    json!({
+        "version": 1,
+        "attempt_id": "att_ipc_0000000000000000000001",
+        "target": { "word": "buttercup", "focus": "ə", "version": 1 },
+        "phones": [{
+            "ipa": "ə",
+            "kind": "vowel",
+            "target": { "t0": 0.11, "t1": 0.24 },
+            "learner": { "t0": 0.13, "t1": 0.27 },
+            "measurements": {
+                "formants_hz": { "F1": 612.0, "F2": 1385.0, "F3": 2480.0 },
+                "duration_s": 0.14,
+                "duration_delta_s": 0.03,
+                "f0_hz": 118.0,
+                "identity_posterior": 0.74,
+                "identity_runner_up": { "ipa": "ʌ", "posterior": 0.19 }
+            },
+            "reference": {
+                "source": "tsp",
+                "duration_median_s": 0.11,
+                "duration_sd_s": 0.03,
+                "f1_median_hz": 505.0,
+                "f1_sd_hz": 45.0,
+                "speakers": 1,
+                "version": "tsp-1"
+            },
+            "scores": {
+                "correctness": 0.86,
+                "accuracy": 0.62,
+                "fluency": 0.78,
+                "completeness": 1.0,
+                "prosody": 0.71
+            },
+            "reasons": {}
+        }],
+        "totals": {
+            "correctness": 0.88,
+            "accuracy": 0.64,
+            "fluency": 0.81,
+            "completeness": 0.97,
+            "prosody": 0.7,
+            "overall": 0.8,
+            "excluded": []
+        }
+    })
+}
+
+#[test]
+fn an_attempt_over_ipc_is_recorded_and_read_back() {
+    let folder = tempfile::tempdir().expect("a temporary folder");
+    let app = mock_store_app(folder.path());
+    let webview = mock_webview(&app);
+
+    let attempt = invoke(
+        &webview,
+        "record_attempt",
+        json!({
+            "input": {
+                "id": "att_ipc_0000000000000000000001",
+                "word": "buttercup",
+                "focus": "ə",
+                "body": "female",
+                "targetVersion": 1,
+                "createdAtMs": 1_700_000_000_000i64,
+                "scorecard": scorecard_json()
+            }
+        }),
+    )
+    .expect("the attempt is recorded");
+
+    // the attempt row is the app's own data, so it is camelCase
+    assert_eq!(attempt["id"], "att_ipc_0000000000000000000001", "the attempt keeps its id");
+    assert_eq!(attempt["word"], "buttercup", "the attempt keeps its word");
+    assert_eq!(attempt["createdAtMs"], 1_700_000_000_000i64, "the attempt keeps its time");
+    assert_eq!(attempt["targetVersion"], 1, "the attempt keeps its target version");
+    assert_eq!(attempt["overall"], 0.8, "the attempt carries its overall score");
+    assert_eq!(attempt["hasRecording"], false, "the attempt has no recording");
+    assert!(attempt.get("created_at_ms").is_none(), "the row has no snake_case key");
+
+    let attempts = invoke(&webview, "list_attempts", json!({ "limit": 10 }))
+        .expect("the attempts are listed");
+    let attempts = attempts.as_array().expect("the attempts are an array");
+    assert_eq!(attempts.len(), 1, "the attempt is listed");
+    assert_eq!(attempts[0]["id"], "att_ipc_0000000000000000000001", "it is the same attempt");
+
+    // the scorecard is the service's own contract, so it comes back snake_case
+    let phones = invoke(
+        &webview,
+        "attempt_phones",
+        json!({ "attemptId": "att_ipc_0000000000000000000001" }),
+    )
+    .expect("the phones are read");
+    let phones = phones.as_array().expect("the phones are an array");
+    assert_eq!(phones.len(), 1, "the scorecard has one phone");
+    let phone = &phones[0];
+    assert_eq!(phone["ipa"], "ə", "the phone keeps its IPA");
+    assert_eq!(phone["kind"], "vowel", "the phone keeps its kind");
+    assert!(
+        phone["measurements"]["identity_runner_up"].is_object(),
+        "the phone keeps the runner-up: {phone}"
+    );
+    assert!(
+        phone["measurements"].get("identityRunnerUp").is_none(),
+        "the phone has no camelCase runner-up: {phone}"
+    );
+    assert!(
+        phone["measurements"]["formants_hz"]["F1"].as_f64().is_some(),
+        "the formants keep the spec's own keys: {phone}"
+    );
+    assert_eq!(
+        phone["scores"]["correctness"], 0.86,
+        "the phone keeps its score: {phone}"
+    );
+
+    // the progress is the app's own data, so it is camelCase
+    let progress = invoke(&webview, "phone_progress", json!({ "ipa": "ə" }))
+        .expect("the progress is read");
+    let progress = progress.as_array().expect("the progress is an array");
+    assert_eq!(progress.len(), 1, "one phone has progress");
+    assert_eq!(progress[0]["ipa"], "ə", "it is the phone that was scored");
+    assert_eq!(progress[0]["attempts"], 1, "the attempt counts once");
+    assert_eq!(progress[0]["scored"], 1, "the attempt scored it");
+    assert_eq!(
+        progress[0]["correctness"]["mean"], 0.86,
+        "the mean is the attempt's score: {progress:?}"
+    );
+    assert_eq!(
+        progress[0]["correctness"]["scored"], 1,
+        "one attempt contributed: {progress:?}"
+    );
+}
+
+#[test]
+fn an_attempt_that_was_never_written_is_an_error_over_ipc() {
+    let folder = tempfile::tempdir().expect("a temporary folder");
+    let app = mock_store_app(folder.path());
+    let webview = mock_webview(&app);
+
+    let error = invoke(
+        &webview,
+        "attempt_phones",
+        json!({ "attemptId": "att_nothing" }),
+    )
+    .expect_err("the unknown attempt is an error");
+
+    assert!(error.is_string(), "the error is a string: {error}");
+    let message = error.as_str().unwrap_or_default();
+    assert!(
+        message.contains("no attempt with the id"),
+        "the error names the attempt: {message}"
+    );
+}
+
+#[test]
+fn an_attempt_that_was_never_scored_has_no_phones_over_ipc() {
+    let folder = tempfile::tempdir().expect("a temporary folder");
+    let app = mock_store_app(folder.path());
+    let webview = mock_webview(&app);
+
+    invoke(
+        &webview,
+        "record_attempt",
+        json!({
+            "input": {
+                "id": "att_ipc_0000000000000000000002",
+                "word": "pepper",
+                "body": "female",
+                "targetVersion": 1
+            }
+        }),
+    )
+    .expect("the attempt is recorded");
+
+    let phones = invoke(
+        &webview,
+        "attempt_phones",
+        json!({ "attemptId": "att_ipc_0000000000000000000002" }),
+    )
+    .expect("the phones are read");
+
+    assert!(
+        phones.as_array().expect("the phones are an array").is_empty(),
+        "an unscored attempt has no phones: {phones}"
+    );
 }

@@ -30,7 +30,7 @@ Five tasks from the vertical slice carry work this plan needs.
 
 | Task | What the platform needs from it | Plan |
 | --- | --- | --- |
-| **T1.5** — the SQLite store | the learner store underpins the dictionary, the history and the progress | [[lat.md/plans/work-plan]] Phase 1 |
+| **T1.5** — the SQLite store | the learner store underpins the dictionary, the history and the progress | [[lat.md/plans/work-plan]] Phase 1 — built ([[lat.md/architecture/store]]) |
 | **T2.1**–**T2.5** — capture and alignment | the aligner provider needs the alignment pipeline | Phase 2 |
 | **T3.1**–**T3.10** — scoring | the acoustic provider needs the measurements and the norms | Phase 3 |
 | **T1.3** — the Android microphone | every recording claim on a phone | Phase 1 |
@@ -63,7 +63,7 @@ The contracts change, the core stops deciding the language, and the state become
 | P1.5 | `focus` is supplied by the pack and stops being `None` in the core | P1.2 | the core emits the pack's focus, and the drill resolves the same focus from it |
 | P1.6 | The assessment provider interface exists as a contract, with the acoustic provider and the `none` provider | — | a recording with no model produces a scorecard whose null scores each carry a reason, plus a confidence and a stated limitation, and the drill renders it |
 | P1.7 | The scorecard contract gains `confidence`, `limitations`, and an `intelligibility` kept separate from the five sub-scores | P1.6 | the spec, the schema and the frontend type agree, and a test asserts intelligibility is never summed into the totals |
-| P1.8 | The learner store ships — this is **T1.5**, not a new task | — | see [[lat.md/plans/work-plan]] |
+| P1.8 | The learner store ships — this is **T1.5**, not a new task | — | the store exists ([[lat.md/architecture/store]]); the drill's own calls to it are **T4.1** and **T4.8** |
 | P1.9 | The drill renders a target from a pack instead of from the hardcoded word list | P1.3, P1.5 | the drill's target, focus and word list all come from the pack, and the hardcoded list is deleted |
 | P1.10 | Every new surface is added under `src/`, and the vendored tree is not extended | — | the vendor tree's diff against upstream contains no new file, and the app's own tree holds the new code |
 
@@ -188,7 +188,8 @@ P1.1 ─► P1.2 (contract v2) ─► P1.3 (language decided by the pack) ─►
                                        P3.3 (production template) ─► P4.7 (content as a package)
 ```
 
-Two things gate the most: **T1.5**, because three pillars need durable state, and **P1.1**, because
+Two things gate the most: **T1.5**, because three pillars need durable state — it is built, and
+what it gates now is the drill's calls to it — and **P1.1**, because
 the contract's shape decides what a pack can express at all.
 
 ## What is not in this roadmap

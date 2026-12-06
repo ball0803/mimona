@@ -14,7 +14,7 @@ The client owns synthesis, capture and visuals; the service owns alignment, meas
 | **Chimera core** | Rust | vocal tract, planner, phoneme inventory, articulation, LPC/FFT/YIN analysis | I/O, persistence, networking |
 | **Scoring service** | Python | forced alignment, formants, duration stats, sub-scores, norms | synthesis, UI |
 | **Reference data** | TSV + JSON | TSP alignments, derived per-phone norms, vocab mapping | runtime logic |
-| **Storage** | SQLite | attempts, scores, recordings, curriculum progress | — |
+| **Storage** | SQLite | attempts, scores, recordings, curriculum progress ([[lat.md/architecture/store]]) | — |
 
 The **client is the product**; the scoring service is a compute service it calls. That split
 follows from the decisions: native Rust for synthesis because the phone must run 48 kHz

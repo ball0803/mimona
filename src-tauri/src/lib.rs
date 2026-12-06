@@ -2,6 +2,8 @@
 
 mod catalog;
 mod geometry;
+mod scorecard;
+mod store;
 mod target;
 mod trajectory;
 
@@ -14,6 +16,7 @@ mod ipc_tests;
 use std::sync::Mutex;
 
 use serde::Serialize;
+use tauri::Manager;
 
 /// A planned target with its audio.
 #[derive(Serialize)]
@@ -51,6 +54,11 @@ fn sample_rate() -> u32 {
 pub fn run() {
     tauri::Builder::default()
         .manage(Mutex::new(geometry::GeometryState::new()))
+        .setup(|app| {
+            let root = app.path().app_data_dir()?;
+            app.manage(store::Store::new(root));
+            Ok(())
+        })
         .invoke_handler(tauri::generate_handler![
             plan_target,
             render_target,
@@ -62,7 +70,11 @@ pub fn run() {
             geometry::airway_frame,
             geometry::airway_areas,
             geometry::airway_transfer,
-            geometry::drop_airway_model
+            geometry::drop_airway_model,
+            store::record_attempt,
+            store::list_attempts,
+            store::attempt_phones,
+            store::phone_progress
         ])
         .run(tauri::generate_context!())
         .expect("error while running the Phoneme Coach application");

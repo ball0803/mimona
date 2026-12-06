@@ -37,6 +37,10 @@ The checks that prove the environment, the pinned build and the target contract.
 | **a stop's closure is silent and a vowel is not** | the same test, over all eight fixture words | the loudest phone in every word is a vowel, and a stop's level stays under half the loudest vowel's |
 | **the plan's stress agrees with the measured level** | the same test | the phone the plan marks as stressed is the loudest phone in the word |
 | **the ribbon is one line and one control** | open the target screen and drag the strip | one line carries the emphasis, the phone boundaries are dashed, the phone under the hand is named below the strip, the strip scrubs, and the arrow keys walk the phone boundaries |
+| **the attempt survives a restart** | `cargo test` in `src-tauri`, the store's own tests | a new store over the same folder reads the attempt back, with its scorecard and its recording ([[lat.md/architecture/store]]) |
+| the scorecard is kept verbatim | read an attempt's phones back over IPC | the phones are the scorecard's own, snake_case and unchanged |
+| an attempt cannot be rewritten | try to update and then to delete an attempt row | the database refuses both, and the attempt is still there afterwards |
+| a phone twice in one attempt counts once | record a word with two /p/ and read the progress | the phone's attempt count is one, and its mean is over one attempt's worth of scores |
 
 The Android mic check is the one that can invalidate the platform choice
 ([[lat.md/adr/0001-tauri-over-kotlin]]). It is deliberately first.
