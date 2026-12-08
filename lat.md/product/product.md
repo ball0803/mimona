@@ -1,6 +1,6 @@
 # Product
 
-What Phoneme Coach is for, who it is for, and how wide the v1 curriculum should be.
+What Mimona is for, who it is for, and how wide the v1 curriculum should be.
 
 > The goal is native-like English pronunciation. Everything below exists to make that measurable.
 

@@ -1,6 +1,6 @@
 # Product intent
 
-Who Phoneme Coach is for and what "native speaking" means here as a goal that can be measured.
+Who Mimona is for and what "native speaking" means here as a goal that can be measured.
 
 > The stated aim is to accomplish native speaking. This section turns that into a measurable target and a scope.
 
