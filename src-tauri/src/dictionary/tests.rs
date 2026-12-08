@@ -162,7 +162,7 @@ fn a_store_written_by_the_old_schema_gains_the_dictionary_tables() {
     let folder = tempfile::tempdir().expect("a temporary folder");
     {
         let connection =
-            Connection::open(folder.path().join("phoneme-coach.sqlite3")).expect("a database");
+            Connection::open(folder.path().join("mimona.sqlite3")).expect("a database");
         connection
             .execute_batch("PRAGMA user_version = 2;")
             .expect("the old version is written");

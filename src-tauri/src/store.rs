@@ -49,7 +49,7 @@ use crate::scorecard::{self, Scorecard};
 const SCHEMA_VERSION: i64 = 4;
 
 /// The database file's name, inside the app's data folder.
-const DATABASE_NAME: &str = "phoneme-coach.sqlite3";
+const DATABASE_NAME: &str = "mimona.sqlite3";
 
 /// The folder the recordings live in, inside the app's data folder.
 const RECORDINGS_DIR: &str = "recordings";

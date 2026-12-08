@@ -74,7 +74,7 @@ fn load_dictionary() -> Result<Dictionary, String> {
 
 /// Where the CMU dictionary lives: an override, then the vendored copy.
 fn cmudict_path() -> Result<PathBuf, String> {
-    if let Ok(p) = std::env::var("PHONEME_COACH_CMUDICT") {
+    if let Ok(p) = std::env::var("MIMONA_CMUDICT") {
         return Ok(PathBuf::from(p));
     }
     let dev = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
@@ -82,7 +82,7 @@ fn cmudict_path() -> Result<PathBuf, String> {
     if dev.exists() {
         return Ok(dev);
     }
-    Err("CMUdict not found: set PHONEME_COACH_CMUDICT to cmudict.txt.gz".to_string())
+    Err("CMUdict not found: set MIMONA_CMUDICT to cmudict.txt.gz".to_string())
 }
 
 /// Plan a word: the phoneme timeline and each phoneme's parameters, without audio.
@@ -168,5 +168,5 @@ pub fn run() {
             importer::dictionary_importers
         ])
         .run(tauri::generate_context!())
-        .expect("error while running the Phoneme Coach application");
+        .expect("error while running the Mimona application");
 }
