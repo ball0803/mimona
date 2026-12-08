@@ -1,0 +1,230 @@
+{
+  "exercises": [
+    {
+      "id": "en.perception.minimal_pairs",
+      "kind": "minimal_pair",
+      "instruction": "One word is played. Say which one it was.",
+      "scoring": { "kind": "choice_accuracy", "intoScorecard": false },
+      "items": [
+        {
+          "id": "rl.right.light",
+          "prompt": "Which one did you hear?",
+          "stimuli": [
+            { "kind": "text", "value": "right", "body": "male" },
+            { "kind": "text", "value": "light", "body": "male" }
+          ],
+          "options": [
+            { "id": "right", "label": "right", "ipa": "ɹˈaɪt" },
+            { "id": "light", "label": "light", "ipa": "lˈaɪt" }
+          ],
+          "stimulusOptions": [0, 1],
+          "contrast": "/ɹ/ ~ /l/",
+          "explain": "The tip of the tongue is drawn back and bunched for /ɹ/; for /l/ it lies flat on the ridge and the air goes down the sides of it."
+        },
+        {
+          "id": "th.think.sink",
+          "prompt": "Which one did you hear?",
+          "stimuli": [
+            { "kind": "text", "value": "think", "body": "male" },
+            { "kind": "text", "value": "sink", "body": "male" }
+          ],
+          "options": [
+            { "id": "think", "label": "think", "ipa": "θˈɪŋk" },
+            { "id": "sink", "label": "sink", "ipa": "sˈɪŋk" }
+          ],
+          "stimulusOptions": [0, 1],
+          "contrast": "/θ/ ~ /s/",
+          "explain": "For /θ/ the tongue tip touches the teeth and the air hisses between them; for /s/ the tip sits further back on the ridge and the groove is narrower."
+        },
+        {
+          "id": "ae.bad.bed",
+          "prompt": "Which one did you hear?",
+          "stimuli": [
+            { "kind": "text", "value": "bad", "body": "male" },
+            { "kind": "text", "value": "bed", "body": "male" }
+          ],
+          "options": [
+            { "id": "bad", "label": "bad", "ipa": "bˈæd" },
+            { "id": "bed", "label": "bed", "ipa": "bˈɛd" }
+          ],
+          "stimulusOptions": [0, 1],
+          "contrast": "/æ/ ~ /ɛ/",
+          "explain": "/æ/ opens the jaw wider and is held longer than /ɛ/; the first formant sits lower and the second higher."
+        },
+        {
+          "id": "ae.man.men",
+          "prompt": "Which one did you hear?",
+          "stimuli": [
+            { "kind": "text", "value": "man", "body": "male" },
+            { "kind": "text", "value": "men", "body": "male" }
+          ],
+          "options": [
+            { "id": "man", "label": "man", "ipa": "mˈæn" },
+            { "id": "men", "label": "men", "ipa": "mˈɛn" }
+          ],
+          "stimulusOptions": [0, 1],
+          "contrast": "/æ/ ~ /ɛ/",
+          "explain": "The same pair as bad and bed, in a different word: /æ/ is the wider, lower vowel and /ɛ/ the narrower, higher one."
+        },
+        {
+          "id": "n.sin.sing",
+          "prompt": "Which one did you hear?",
+          "stimuli": [
+            { "kind": "text", "value": "sin", "body": "male" },
+            { "kind": "text", "value": "sing", "body": "male" }
+          ],
+          "options": [
+            { "id": "sin", "label": "sin", "ipa": "sˈɪn" },
+            { "id": "sing", "label": "sing", "ipa": "sˈɪŋ" }
+          ],
+          "stimulusOptions": [0, 1],
+          "contrast": "/n/ ~ /ŋ/",
+          "explain": "/n/ ends with the tongue tip on the ridge and the velum down; /ŋ/ ends with the back of the tongue against the velum, and there is no release of the tip."
+        },
+        {
+          "id": "ih.ship.sheep",
+          "prompt": "Which one did you hear?",
+          "stimuli": [
+            { "kind": "ipa", "value": "ʃˈɪp", "body": "male" },
+            { "kind": "ipa", "value": "ʃˈiːp", "body": "male" }
+          ],
+          "options": [
+            { "id": "ship", "label": "ship", "ipa": "ʃˈɪp" },
+            { "id": "sheep", "label": "sheep", "ipa": "ʃˈip" }
+          ],
+          "stimulusOptions": [0, 1],
+          "contrast": "/ɪ/ ~ /iː/",
+          "explain": "The short /ɪ/ and the long /iː/ are one syllable with the vowel held longer and the tongue higher and more fronted. These two are written as IPA because the dictionary cannot mark the length."
+        }
+      ]
+    },
+    {
+      "id": "en.perception.pronunciation_choice",
+      "kind": "pronunciation_choice",
+      "instruction": "One word is played. Say which pronunciation you heard.",
+      "scoring": { "kind": "choice_accuracy", "intoScorecard": false },
+      "items": [
+        {
+          "id": "pc.read",
+          "prompt": "Which pronunciation did you hear?",
+          "stimuli": [
+            { "kind": "ipa", "value": "ɹˈɛd", "body": "male" }
+          ],
+          "options": [
+            { "id": "past", "label": "read", "ipa": "ɹˈɛd" },
+            { "id": "present", "label": "read", "ipa": "ɹˈid" }
+          ],
+          "stimulusOptions": [0],
+          "contrast": "/ɛ/ ~ /i/",
+          "explain": "The same word has two readings, and only the vowel tells them apart: /ɛ/ in the past and /i/ in the present."
+        },
+        {
+          "id": "pc.live",
+          "prompt": "Which pronunciation did you hear?",
+          "stimuli": [
+            { "kind": "ipa", "value": "lˈaɪv", "body": "male" }
+          ],
+          "options": [
+            { "id": "verb", "label": "live", "ipa": "lˈiv" },
+            { "id": "adjective", "label": "live", "ipa": "lˈaɪv" }
+          ],
+          "stimulusOptions": [1],
+          "contrast": "/ɪ/ ~ /aɪ/",
+          "explain": "The verb is short /ɪ/; the adjective is the long diphthong /aɪ/. The stress falls on the same syllable either way."
+        },
+        {
+          "id": "pc.lead",
+          "prompt": "Which pronunciation did you hear?",
+          "stimuli": [
+            { "kind": "ipa", "value": "lˈɛd", "body": "male" }
+          ],
+          "options": [
+            { "id": "noun", "label": "lead", "ipa": "lˈɛd" },
+            { "id": "verb", "label": "lead", "ipa": "lˈid" }
+          ],
+          "stimulusOptions": [0],
+          "contrast": "/ɛ/ ~ /i/",
+          "explain": "The noun is /ɛ/ and the verb /i/; the two readings of one word, told apart by the vowel alone."
+        },
+        {
+          "id": "pc.wind",
+          "prompt": "Which pronunciation did you hear?",
+          "stimuli": [
+            { "kind": "ipa", "value": "wˈaɪnd", "body": "male" }
+          ],
+          "options": [
+            { "id": "air", "label": "wind", "ipa": "wˈɪnd" },
+            { "id": "verb", "label": "wind", "ipa": "wˈaɪnd" }
+          ],
+          "stimulusOptions": [1],
+          "contrast": "/ɪ/ ~ /aɪ/",
+          "explain": "The air is short /ɪ/; to wind something is /aɪ/. The vowel length and quality carry the whole difference."
+        }
+      ]
+    },
+    {
+      "id": "en.perception.prosody_choice",
+      "kind": "prosody_choice",
+      "instruction": "One word is played. Say where the stress fell.",
+      "scoring": { "kind": "choice_accuracy", "intoScorecard": false },
+      "items": [
+        {
+          "id": "pr.present",
+          "prompt": "Which one did you hear?",
+          "stimuli": [
+            { "kind": "ipa", "value": "pɹˈɛzənt", "body": "male" }
+          ],
+          "options": [
+            { "id": "noun", "label": "present", "ipa": "pɹˈɛzənt" },
+            { "id": "verb", "label": "present", "ipa": "pɹɛzˈənt" }
+          ],
+          "stimulusOptions": [0],
+          "contrast": "first syllable ~ second syllable",
+          "explain": "The same word with the stress on the first syllable or on the second. The pitch and the length of the stressed syllable say which."
+        },
+        {
+          "id": "pr.permit",
+          "prompt": "Which one did you hear?",
+          "stimuli": [
+            { "kind": "ipa", "value": "pɝmˈɪt", "body": "male" }
+          ],
+          "options": [
+            { "id": "verb", "label": "permit", "ipa": "pɝmˈɪt" },
+            { "id": "noun", "label": "permit", "ipa": "pˈɝmɪt" }
+          ],
+          "stimulusOptions": [0],
+          "contrast": "first syllable ~ second syllable",
+          "explain": "The stress moves, the vowels do not: /pɝmɪt/ with the stress on the second syllable and /pˈɝmɪt/ with it on the first."
+        },
+        {
+          "id": "pr.digest",
+          "prompt": "Which one did you hear?",
+          "stimuli": [
+            { "kind": "ipa", "value": "dˈaɪdʒɛst", "body": "male" }
+          ],
+          "options": [
+            { "id": "verb", "label": "digest", "ipa": "daɪdʒˈɛst" },
+            { "id": "noun", "label": "digest", "ipa": "dˈaɪdʒɛst" }
+          ],
+          "stimulusOptions": [1],
+          "contrast": "first syllable ~ second syllable",
+          "explain": "The same two vowels in the same order; only the syllable that carries the stress is different."
+        },
+        {
+          "id": "pr.insult",
+          "prompt": "Which one did you hear?",
+          "stimuli": [
+            { "kind": "ipa", "value": "ɪnsˈʌlt", "body": "male" }
+          ],
+          "options": [
+            { "id": "noun", "label": "insult", "ipa": "ˈɪnsʌlt" },
+            { "id": "verb", "label": "insult", "ipa": "ɪnsˈʌlt" }
+          ],
+          "stimulusOptions": [1],
+          "contrast": "first syllable ~ second syllable",
+          "explain": "The stress falls on the second syllable here, and on the first syllable in the other reading."
+        }
+      ]
+    }
+  ]
+}

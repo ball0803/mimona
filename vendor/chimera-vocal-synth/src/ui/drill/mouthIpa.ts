@@ -18,7 +18,7 @@ import type { OverlayFn } from "../components/AnatomyView.tsx";
 export const mouthIpa: OverlayFn = (ctx, r, m, f, a) => {
   const st = useStore.getState();
   const playing = transport.isPlaying();
-  const phone = playing ? phoneAt(st.spec, transport.playhead()) : st.focusPhone;
+  const phone = playing ? phoneAt(st.spec, transport.trackTime()) : st.focusPhone;
   if (!phone) return;
   const lips = r.handles(m, f, a).find((h) => h.id === "lips");
   if (!lips) return;

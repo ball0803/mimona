@@ -55,8 +55,12 @@ The second command, `word_sustain`, holds one phone of the word open and answers
 phone's constant sound. It is what the scrubber sounds while the learner's hand is on the slider
 — see [[lat.md/specs/target-spec]].
 
-The capture and attempt commands are not there yet: the microphone is captured in the webview
-through `getUserMedia`, and the scoring service owns the attempts.
+The microphone is captured in the webview through `getUserMedia`, and the attempt is written to
+the store — the drill records every attempt and links it to the word it was about
+([[lat.md/architecture/store]] → *The drill is what fills the corpus*). The scoring service does
+not exist, so the attempt is stored with **no scorecard**: the measurement is real evidence, and
+a score without a reference distribution is not a score
+([[lat.md/agents/agent-rules]] → *Every score names a measurement and a reference*).
 
 ## React side
 
@@ -99,12 +103,27 @@ The app's TypeScript program covers `src/` only, and with stricter settings than
 tree's own program. So the drill cannot be imported into it: that would pull the vendored sources
 into a program they were never written for.
 
-So the app mounts the drill through one module specifier, and the two halves meet at it:
+So the app meets the vendored tree through module specifiers, and the two halves meet at them:
 
-| Half | Where | What it is |
+| Specifier | The declaration | The resolution |
 | --- | --- | --- |
-| the declaration | `src/chimera-ui.d.ts` | `declare module "@chimera/drill"` — the shape the app expects |
-| the resolution | `vite.config.ts` | `resolve.alias` maps `@chimera/drill` to `vendor/chimera-vocal-synth/src/ui/drill/DrillApp.tsx` |
+| `@chimera/drill` | `src/chimera-ui.d.ts` | `vendor/chimera-vocal-synth/src/ui/drill/DrillApp.tsx` |
+| `@chimera/ui` | `src/chimera-ui.d.ts` | `vendor/chimera-vocal-synth/src/ui/components/Screen.tsx` |
+| `@chimera/transport` | `src/chimera-ui.d.ts` | `vendor/chimera-vocal-synth/src/ui/transport.ts` |
+
+`resolve.alias` in `vite.config.ts` maps each one to the vendored file it names. The
+declarations live together in one file because the reasoning is the same for all three: the app
+names the shape it expects, and the vendored sources keep their own typecheck.
+
+**`@chimera/ui` is the design system's own panels and chips.** The perception surface uses the
+vendored `Screen` and `Chip` rather than a second set of rules, so the two exercise templates look
+like one app.
+
+**`@chimera/transport` is the one playback path.** The transport holds the app's single
+`AudioContext` and its single master gain, so the drill's target audio and the perception
+template's stimulus audio are the same sound through the same volume. The perception surface never
+makes a context of its own
+([[lat.md/architecture/exercise-runtime]] §The surface).
 
 The vendored tree keeps its own `tsconfig.json` and its own program, and `resolve.dedupe` keeps
 one copy of React, ReactDOM and Zustand — two copies of React means the hooks in one copy read a
@@ -119,10 +138,15 @@ Chimera's browser path renders audio in a WASM engine inside an AudioWorklet. Th
 replaces that with a **native Rust render** into a buffer the frontend hands to an
 `AudioContext`. The consequences:
 
-- No WASM copy step, and no `wasm32-unknown-unknown` build in the app (the target is already
-  installed locally, but it is no longer needed for this path).
+- No WASM copy step, and no `wasm32-unknown-unknown` build in the app. The repository does build
+  that target, but only for the development-only browser preview, in `crates/drill-wasm`; it never
+  reaches the shipped bundle
+  ([[lat.md/adr/0008-browser-preview-runs-the-drills-own-core]]).
 - The synthesis cost that the browser pays at 48 kHz becomes native work — the difference
   matters on a phone.
+- The app's own renders happen in Rust, on the thread that answers the IPC message, so the
+  webview's thread never waits on one. That is the same property the browser preview gets from
+  its Web Workers ([[lat.md/adr/0008-browser-preview-runs-the-drills-own-core]]).
 - The learner's mic is captured through the WebView's `getUserMedia`, not through a Rust audio
   backend. That keeps one capture path across Linux and Android.
 
@@ -249,7 +273,7 @@ curriculum progress. No accounts and no sync in v1 ([[lat.md/product/intent]]).
 
 The store is Rust, in the core, and it opens its database lazily on first use, so a machine
 that cannot write to its data folder still starts the app and says so when the store is used.
-The schema, the append-only rules and the four commands are in [[lat.md/architecture/store]].
+The schema, the append-only rules and the commands are in [[lat.md/architecture/store]].
 
 ## Risks
 

@@ -1,0 +1,20 @@
+[workspace]
+resolver = "2"
+members = ["drill-core", "drill-wasm"]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2021"
+rust-version = "1.82"
+license = "MIT"
+
+# The engine is a numeric hot loop — a simulated airway, sample by sample — and it runs inside
+# the browser's WebAssembly as well as natively. Cross-crate inlining is worth a quarter of the
+# render time there, and the render time is what the learner waits for.
+#
+# `panic` is NOT set to "abort": the adapter catches a panic and turns it into an error, and
+# unwinding is what the catch needs.
+[profile.release]
+opt-level = 3
+lto = "fat"
+codegen-units = 1

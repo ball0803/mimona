@@ -88,6 +88,43 @@ a no-model language still produces a usable attempt.
 **Gate 2** — a word saved by hand survives a restart, shows its full attempt history, and the
 learner's recurring phone is identified by name.
 
+**P2.1 is built.** The dictionary's tables are in the store at schema version 3, with the
+append-only trigger on `word_attempts` and the six practice-queue collections as queries over the
+corpus ([[lat.md/architecture/store]] → *The word corpus*). The English phone inventory is built
+from the engine's own tables rather than written out by hand.
+
+**P2.2, P2.4, P2.5, P2.6, P2.8 and P2.9 are built.** The words screen is in the app's own tree
+(`src/dictionary/`), and the drill writes its attempt to the store, so the corpus fills itself
+from the learner's own voice. The screen shows every saved word, its attempt history, its trend,
+its failing phones, the six collections and the recurring sounds. The recurring-problem detector
+is a query over `phone_mastery`, not a new subsystem: the screen names the sounds that repeat
+across the saved words, and choosing one names the words that hold it
+([[lat.md/architecture/store]] → *The word corpus*).
+
+**P2.5 also resolves a word the corpus does not hold.** Text search offers any typed word that
+is absent from the filtered result. Opening it first resolves an exact `en-US` corpus match
+without the active filters; otherwise the engine supplies the reading, sounds, stress, planned
+durations and reference audio, while absent history and recommendations are stated as absent.
+The learner can practise it or save it by hand, and the save repeats the exact-match guard so the
+store gains no duplicate. The target contract has no syllable index yet, so the lookup states
+that boundary data is unavailable instead of deriving it
+([[lat.md/architecture/store]] → *The word corpus*).
+
+**P2.7 is not built.** Two attempts cannot yet be put side by side, because there is no
+scorecard to compare: the scoring service does not exist, so the record shows the *measurement*
+and not a score ([[lat.md/research/platform-gap]] → *The assessment stack*).
+
+**P2.3 is not built** as an offer to the learner: the drill saves a word the moment it is
+practised, so a word reaches the corpus without the learner being asked about it. The offer is a
+different behaviour, and it is deferred.
+
+**P2.10 is built.** The importer is in the core and in the Tauri crate: the adapter interface, a
+Yomitan JSON importer and a CSV importer, the normalisation into the platform's own entry, and the
+undo ([[lat.md/architecture/store]] → *The word corpus*). An imported entry becomes a word row that
+records the import that added it, and deleting that import removes exactly the entries it added.
+The app has no import screen yet, so the importer is reachable from the command, not from the
+dictionary screen.
+
 ## Phase 3 — the exercise runtime
 
 | ID | Task | Depends on | Done when |
@@ -99,8 +136,17 @@ learner's recurring phone is identified by name.
 | P3.5 | Provider-agnostic: the same production exercise runs on the acoustic provider and on the `none` provider | P3.3, P1.6 | both runs complete, and the `none` run says why it could not score |
 | P3.6 | The templates are data-driven: a template's behaviour comes from its parameters | P3.2, P3.3, P3.4 | a new exercise is created by changing data, and no template source file is edited |
 
+**P3.1 and P3.2 are built.** The session model is in the core's own table, and the perception
+template is on screen: hear a stimulus, say which one you heard, and the run is scored as a choice
+and stored.
+
+**P3.6 is half-built, and the half that is built is the part that matters here.** The perception
+template's behaviour comes from its parameters, so a new exercise is created by changing the
+content file and no template source file is touched. The production and application templates are
+not parameterised yet, so the gate is not passed.
+
 **Gate 3** — one lesson runs end to end on two different providers, and the second of the three
-templates exists.
+templates exists. The second template exists; the first half of the gate waits on P3.3 to P3.5.
 
 ## Phase 4 — the curriculum system
 
@@ -145,6 +191,26 @@ its own converter (P5.4), its own lexicon (P5.5) and its own mora timing (P5.6).
 pieces of linguistic data work with a licensing decision attached, before any application code.
 Whether Japanese or another language demonstrates the pack architecture is
 [[lat.md/product/decisions]].
+
+**P5.7 and P5.8 are built.** The importer adapter interface and the two importers are in the core
+(`crates/drill-core/src/import/`), and the host reads the file and writes what comes back into the
+corpus (`src-tauri/src/importer.rs`). A JSON dictionary imports and a CSV dictionary imports
+through the same adapter, and neither changes the internal model: a reading the platform cannot map
+is **reported** with its reason rather than guessed
+([[lat.md/product/vision]] → *Dictionary import*).
+
+**P5.9 is built.** An ambiguous reading is surfaced, not guessed, and the learner answers it: the
+import report names the word and the alternatives it may be read as, the choice waits in the corpus
+with the import that raised it, and the dictionary screen offers the alternatives. The reading the
+learner picks is written as the word's pronunciation — in one act with the answer, so the word
+cannot exist without the choice that produced it — and an import that is undone takes its waiting
+choices with it. The ambiguity is the pack's own: a symbol the inventory holds under two phone
+keys ([[lat.md/architecture/platform-target]] → *The importer adapter*). The English pack that
+ships names each of its symbols once, so a learner meets this when the pack and the dictionary
+disagree about a symbol, not on every import. The packs themselves (P5.1–P5.6) are not built, so
+Gate 5 is
+not met: the imported word reaches the dictionary with its provenance recorded, but there is no
+Japanese target rendering from its own pack.
 
 ## Phase 6 — pluggable assessment
 

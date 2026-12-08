@@ -1,0 +1,20 @@
+[package]
+name = "drill-wasm"
+description = "The drill's engine in the browser: the core compiled to WebAssembly, behind a raw C ABI — so the preview blends the bodies continuously instead of stepping between three voices"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+
+[lib]
+# The artifact is `drill_wasm.wasm`: the dev server serves it as `/drill.wasm`.
+name = "drill_wasm"
+# The `rlib` is what the host-side unit tests link against — a `cdylib` alone cannot be
+# linked into a test binary.
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+# The engine-facing core: the same engine the app runs over Tauri.
+drill-core = { path = "../drill-core" }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"

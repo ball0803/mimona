@@ -11,7 +11,7 @@ Read the section that matches the task at hand rather than the whole graph — e
 - [[research]] — feasibility, what Chimera actually provides, this machine's environment, and the gap between the code and the platform vision
 - [[architecture]] — the Tauri client, the Rust core, the scoring service, the tab we keep, and the platform layers
 - [[adr]] — the settled forks, with the consequences each one creates
-- [[product]] — who this is for, what "native speaking" means as a measurable goal, and the long-term platform direction
+- [[product]] — who this is for, what "native speaking" means as a measurable goal, the English pronunciation curriculum and its evidence, and the long-term platform direction
 - [[specs]] — the target contract and the scoring contract that code must satisfy
 - [[plans]] — the task-level work plan, its dependencies, its gates, and the platform roadmap
 - [[qa]] — how every claim gets proven, and which benchmark can halt the build

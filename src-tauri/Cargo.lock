@@ -675,6 +675,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "drill-core"
+version = "0.1.0"
+dependencies = [
+ "chimera",
+ "flate2",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
 name = "dtoa"
 version = "1.0.11"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -2342,6 +2352,7 @@ version = "0.1.0"
 dependencies = [
  "base64 0.23.1",
  "chimera",
+ "drill-core",
  "flate2",
  "rusqlite",
  "serde",

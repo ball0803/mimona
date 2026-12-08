@@ -111,6 +111,9 @@ export function Spectrogram() {
     label(ctx, "Now", left + frontW + 6, base + 3, { size: LABEL_MIN, color: TEXT.secondary, ls: 0.14 });
     label(ctx, `${(SLICES * EVERY).toFixed(0)} s ago`, right + 4, base - depthY + 3, { size: LABEL_MIN, color: TEXT.secondary, ls: 0.14 });
     if (!n) label(ctx, "No input", left, 24, { size: LABEL_MIN, color: TEXT.quiet, ls: 0.16 });
+  }, {
+    // the waterfall scrolls with the clock, so it keeps drawing while it holds slices
+    awake: () => st.current.slices.length > 0 || useStore.getState().phase === "recording",
   });
   return <canvas ref={ref} className="instrument-canvas" aria-label="A waterfall spectrogram of the learner's live voice" role="img" />;
 }

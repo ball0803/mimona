@@ -1,0 +1,348 @@
+/*
+ * The perception surface's own rules.
+ *
+ * THE DESIGN SYSTEM IS NOT HERE. The palette, the type and the chrome are the vendored vector
+ * display's (`src/ui/styles.css`): pure black, thin glowing lines, Hershey caps, blue for the
+ * body and amber for the sound. Every colour, radius and spacing below is one of that
+ * stylesheet's custom properties — nothing is hardcoded, and nothing here restates the palette.
+ *
+ * What this file does: lays the "Hear it" surface out (the picker, the two screens) and gives the
+ * surface's own parts their shape. The screens themselves are the drill's own `Screen` and `Chip`
+ * components, so the two templates look like one app.
+ *
+ * THE TEXT IS READABLE: 11 px or larger, never in a line colour (`--blue-dim`, `--blue-mid`,
+ * `--frame`), and never dimmed by opacity.
+ */
+
+/* ------------------------------------------------------------------ the shell */
+
+.hear {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 12px;
+}
+
+/* ------------------------------------------------------------------ the picker */
+
+.hear-picker {
+  flex: 0 0 auto;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.hear-picker-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.hear-picker-label {
+  font-size: 11px;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--label-quiet);
+  margin-right: 4px;
+  min-width: 62px;
+}
+
+.hear-picker-note {
+  font-size: 11px;
+  letter-spacing: 0.08em;
+  color: var(--label-quiet);
+}
+
+/* ------------------------------------------------------------------ the wall */
+
+.hear-wall {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: grid;
+  gap: 12px;
+  grid-template-columns: minmax(0, 62fr) minmax(0, 38fr);
+  /* the screens hold text, not instruments: each one takes the height of what it shows */
+  align-items: start;
+}
+
+/* a narrow window: one column, in reading order */
+@media (max-width: 1100px) {
+  .hear-wall {
+    grid-template-columns: minmax(0, 1fr);
+    grid-auto-rows: auto;
+  }
+  /* the screens stack, so the surface grows past the viewport instead of squeezing them into it */
+  .hear {
+    height: auto;
+    min-height: 100%;
+  }
+}
+
+/* ------------------------------------------------------------------ the stage */
+
+.hear-stage .screen-body {
+  min-height: 0;
+  gap: 0;
+}
+
+.hear-stage-body {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 10px 14px 14px;
+}
+
+.hear-progress {
+  margin: 0;
+  font-size: 11px;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--label-quiet);
+}
+
+.hear-prompt {
+  margin: 0;
+  font-size: 15px;
+  line-height: 1.45;
+  letter-spacing: 0.02em;
+  color: var(--ink);
+}
+
+.hear-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 14px;
+}
+
+/* the options: the chips of the design system, given room to be read.
+   The rules name the chip as well: the design system's stylesheet is loaded after this one, so a
+   rule of the same weight would lose to it. */
+.hear-options {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.chip.hear-option {
+  font-size: 13px;
+  padding: 9px 16px;
+}
+
+/* the option's word is a word, so it is set in the design system's capitals; its reading is IPA,
+   and IPA has no capitals */
+.hear-option-label {
+  text-transform: uppercase;
+}
+
+.hear-option-ipa {
+  text-transform: none;
+  color: var(--amber);
+}
+
+/* an option that cannot be picked: the text keeps its readable colour and the frame says the
+   control is not live */
+.chip.hear-option:disabled {
+  cursor: default;
+  border-color: var(--line-strong);
+  box-shadow: none;
+}
+
+/* the answer, once the learner has committed */
+.chip.hear-option.is-correct {
+  color: var(--ink);
+  border-color: var(--green);
+}
+
+/* the choice the learner made, when it was not the answer */
+.chip.hear-option.is-missed {
+  color: var(--ink);
+  border-color: var(--red);
+}
+
+.hear-waiting {
+  margin: 0;
+  font-size: 12px;
+  line-height: 1.5;
+  letter-spacing: 0.04em;
+  color: var(--label-quiet);
+}
+
+.hear-error {
+  margin: 0;
+  max-width: 46rem;
+}
+
+/* ------------------------------------------------------------------ the feedback */
+
+.hear-feedback {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding-top: 10px;
+  border-top: 1px solid var(--frame);
+}
+
+.hear-verdict {
+  margin: 0;
+  font-size: 13px;
+  font-weight: 500;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+}
+
+.hear-verdict.is-right {
+  color: var(--green);
+}
+
+.hear-verdict.is-wrong {
+  color: color-mix(in srgb, var(--red) 55%, var(--white));
+}
+
+.hear-facts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 28px;
+  margin: 0;
+}
+
+.hear-fact {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+}
+
+.hear-fact dt {
+  font-size: 11px;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--label-quiet);
+}
+
+.hear-fact dd {
+  margin: 0;
+  font-size: 13px;
+  color: var(--ink);
+}
+
+/* the IPA is the sound, so it wears the sound's colour */
+.hear-ipa {
+  font-size: 15px;
+  color: var(--amber);
+}
+
+.hear-fact dd .hear-ipa {
+  font-size: 15px;
+  color: var(--amber);
+}
+
+.hear-note {
+  margin: 0;
+  font-size: 12px;
+  line-height: 1.5;
+  letter-spacing: 0.03em;
+  color: var(--label);
+}
+
+.hear-note b {
+  font-weight: 500;
+  font-size: 11px;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--label-quiet);
+  margin-right: 6px;
+}
+
+.hear-note-quiet {
+  color: var(--label-quiet);
+}
+
+.hear-next {
+  align-self: flex-start;
+}
+
+/* ------------------------------------------------------------------ the run */
+
+.hear-run .screen-body {
+  min-height: 0;
+  gap: 0;
+}
+
+.hear-run-body {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 10px 14px 14px;
+}
+
+.hear-instruction {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--ink);
+}
+
+.hear-summary-score {
+  margin: 0;
+  font-size: 24px;
+  font-weight: 500;
+  letter-spacing: 0.06em;
+  color: var(--amber);
+  text-shadow: 0 0 6px rgba(255, 179, 64, 0.5);
+}
+
+.hear-summary-accuracy {
+  margin: 0;
+  font-size: 13px;
+  letter-spacing: 0.04em;
+  color: var(--label);
+}
+
+.hear-summary-saved {
+  margin: 0;
+  font-size: 12px;
+  font-weight: 500;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--green);
+}
+
+.hear-summary-session {
+  margin: 0;
+  font-size: 11px;
+  letter-spacing: 0.06em;
+  color: var(--label-quiet);
+}
+
+.hear-summary-items {
+  list-style: none;
+  margin: 6px 0 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.hear-summary-items li {
+  font-size: 12px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--label-quiet);
+}
+
+.hear-summary-items li.is-right {
+  color: var(--green);
+}
+
+.hear-summary-items li.is-wrong {
+  color: color-mix(in srgb, var(--red) 55%, var(--white));
+}

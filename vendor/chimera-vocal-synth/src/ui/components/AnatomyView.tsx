@@ -7,6 +7,7 @@ import { cssScale } from "../useCanvas.ts";
 import { V } from "../colors.ts";
 import { prepareTrack, type PreparedTrack } from "../trajectory.ts";
 import * as transport from "../transport.ts";
+import { IDLE_FRAME_MS, activity, isActive, onWake } from "../frameGate.ts";
 import type { VoiceModel } from "../analysis.ts";
 import type { HumanArtic, HumanFrame } from "../../wasm/types.ts";
 import type { TelemetryMessage } from "../../worklet/protocol.ts";
@@ -91,6 +92,10 @@ export function AnatomyView(props: { slots?: SlotsFn; info?: InfoFn; showFormant
   const wrapRef = useRef<HTMLDivElement>(null);
   const model = useModel();
   const rendererRef = useRef<AnatomyRenderer | null>(null);
+  // this component re-rendered, so what it draws may have changed even if the store did not
+  useEffect(() => {
+    activity();
+  });
 
   useEffect(() => {
     const canvas = canvasRef.current!;
@@ -103,6 +108,9 @@ export function AnatomyView(props: { slots?: SlotsFn; info?: InfoFn; showFormant
     let w = 0;
     let h = 0;
     let dpr = 1;
+    let dirty = true;
+    let shown = true;
+    let nextIdleAt = 0;
     const fit = () => {
       const b = wrap.getBoundingClientRect();
       dpr = Math.min(2, window.devicePixelRatio || 1);
@@ -111,6 +119,7 @@ export function AnatomyView(props: { slots?: SlotsFn; info?: InfoFn; showFormant
       canvas.width = Math.max(1, Math.round(w * dpr));
       canvas.height = Math.max(1, Math.round(h * dpr));
       r.resize(w, h);
+      dirty = true;
     };
     const ro = new ResizeObserver(fit);
     ro.observe(wrap);
@@ -122,6 +131,15 @@ export function AnatomyView(props: { slots?: SlotsFn; info?: InfoFn; showFormant
     let track: PreparedTrack | null = null;
     let trackFrom: { traj: unknown; model: VoiceModel | null } = { traj: null, model: null };
     const loop = (now: number) => {
+      raf = 0;
+      // THE FACE STILL BLINKS AT REST, so a still screen keeps a slow frame rate rather than stopping
+      if (!dirty && !isActive(now)) {
+        if (now < nextIdleAt) {
+          raf = requestAnimationFrame(loop);
+          return;
+        }
+        nextIdleAt = now + IDLE_FRAME_MS;
+      }
       const dt = Math.min(0.05, (now - last) / 1000);
       const elapsed = Math.min(0.5, (now - last) / 1000);
       last = now;
@@ -139,7 +157,7 @@ export function AnatomyView(props: { slots?: SlotsFn; info?: InfoFn; showFormant
       // its airflow, not a pose looked up over the bridge
       const playing = transport.isPlaying();
       const focus = st.focusPhone;
-      const at = playing ? transport.playhead() : focus ? (focus.t0 + focus.t1) / 2 : 0;
+      const at = playing ? transport.trackTime() : focus ? (focus.t0 + focus.t1) / 2 : 0;
       const live = track ? track.at(at) : null;
       const a = live ? live.artic : st.artic;
       if (m && a && w > 0 && h > 0) {
@@ -164,11 +182,25 @@ export function AnatomyView(props: { slots?: SlotsFn; info?: InfoFn; showFormant
         overlayRef.current?.(ctx, r, m, f, a, { w, h, dt });
         glow.apply(canvas, ctx, dpr);
       }
-      raf = requestAnimationFrame(loop);
+      dirty = false;
+      if (shown) raf = requestAnimationFrame(loop);
     };
+    const wake = () => {
+      dirty = true;
+      if (!raf) raf = requestAnimationFrame(loop);
+    };
+    // a head scrolled out of view is not drawn at all, and draws as soon as it is back
+    const io = new IntersectionObserver((entries) => {
+      shown = entries[entries.length - 1].isIntersecting;
+      if (shown) wake();
+    });
+    io.observe(canvas);
+    const off = onWake(wake);
     raf = requestAnimationFrame(loop);
     return () => {
       cancelAnimationFrame(raf);
+      off();
+      io.disconnect();
       ro.disconnect();
     };
   }, [model]);

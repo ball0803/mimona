@@ -1,0 +1,16 @@
+[package]
+name = "drill-core"
+description = "The drill's engine-facing core: the target contract, the trajectory, the geometry, the catalogue and the exercise runtime — with no Tauri and no filesystem, so the same engine runs in the app and in the browser"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+
+[dependencies]
+# The Chimera core, vendored and pinned to bd269c5d13e9dd04c099eec5fff769ccc5f52c43.
+# See lat.md/research/chimera-capabilities.md for what the drill uses from it.
+chimera = { path = "../../vendor/chimera-vocal-synth/crates/chimera" }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+# The CMU dictionary arrives gzip-compressed; the core inflates it in memory.
+flate2 = "1"

@@ -20,11 +20,11 @@ Every section in the graph, what it holds, and when to read it.
 
 | Section | Holds | Read it when |
 | --- | --- | --- |
-| [[research]] | Feasibility verdict, verified Chimera capabilities, environment facts, the gap against the platform vision | deciding whether to build at all, or what the vision still needs |
+| [[research]] | Feasibility verdict, verified Chimera capabilities, environment facts, the gap against the platform vision, and the evidence behind the L1 strands | deciding whether to build at all, or what the vision still needs |
 | [[architecture]] | Tauri client, Rust core, scoring service, the Speak+Play tab, the platform layers | shaping or changing the system |
 | [[adr]] | Why each fork was settled the way it was | reviewing a decision, or proposing to change one |
-| [[product]] | Who this is for, what "native speaking" means as a measurable goal, the platform vision | changing scope or adding a feature |
-| [[specs]] | The target spec and the scoring spec — the contracts code must satisfy | writing or reviewing code |
+| [[product]] | Who this is for, what "native speaking" means as a measurable goal, the curriculum and its evidence, the platform vision | changing scope or adding a feature |
+| [[specs]] | The target spec, the scoring spec and the lesson-package spec — the contracts code must satisfy | writing or reviewing code |
 | [[plans]] | Task IDs, dependencies, gates, the platform roadmap | picking up work, or checking what is left |
 | [[qa]] | How each claim gets proven, including the MFA alignment benchmark | verifying anything |
 

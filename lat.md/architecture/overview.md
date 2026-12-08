@@ -61,6 +61,10 @@ What each component owns, what it deliberately does not own, and why the split i
   for the target side and only needs the network for scoring.
 - **The core knows nothing about learners.** Chimera's crates are a voice synthesiser; the
   learning model lives above them.
+- **A perception run is not an attempt.** The two exercise templates measure different things —
+  what the learner produced, and what the learner heard — so they are separate surfaces, and a
+  perception session is stored in its own table with nothing of it reaching the scorecard
+  ([[lat.md/architecture/exercise-runtime]]).
 
 ## Data that crosses the boundary
 

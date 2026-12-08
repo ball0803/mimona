@@ -11,6 +11,10 @@ The documents in this section and what each one holds.
 - [[chimera-capabilities]] — The specific upstream APIs the design depends on
 - [[environment]] — The local toolchain, the blockers, and the fix commands
 - [[platform-gap]] — What the platform vision asks for against what the code actually does
+- [[spelling-pattern-evidence]] — The published evidence for a spelling-pattern strand, and its limits
+- [[teaching-sources]] — The licence, the rights and the attribution each external teaching source carries
+- [[suprasegmental-fluency-evidence]] — The published evidence for a connected-speech and practical-speaking strand, and its limits
+- [[thai-l1-evidence]] — What is measured about Thai speakers of English, and what teaching materials only assert
 
 
 | Doc | Holds |
@@ -19,6 +23,10 @@ The documents in this section and what each one holds.
 | [[chimera-capabilities]] | The specific Chimera APIs the design depends on, with file and line references |
 | [[environment]] | The local toolchain, the blockers, and the exact fix commands |
 | [[platform-gap]] | The current state measured against the platform vision, with the conflicts and constraints |
+| [[spelling-pattern-evidence]] | The evidence for a spelling-pattern curriculum, for grading lessons, and for ordering contrasts |
+| [[teaching-sources]] | The licence, the rights and the attribution each external teaching source carries, with the discrepancies |
+| [[suprasegmental-fluency-evidence]] | The evidence for a connected-speech and practical-speaking strand, for fluency targets, and for what the app may not claim |
+| [[thai-l1-evidence]] | The measured evidence for the Thai L1 strand, claim by claim, with the claims that are unsupported marked |
 
 ## How this research was done
 

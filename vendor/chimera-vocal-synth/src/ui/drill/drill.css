@@ -17,23 +17,31 @@
   display: flex;
   flex-direction: column;
   gap: 12px;
-  height: 100%;
-  min-height: 0;
+  /* the drill grows past the viewport instead of squeezing its panels into it: the panels are
+     what the learner reads, and a squeezed panel is a panel they cannot read */
+  flex: 0 0 auto;
+  height: auto;
+  min-height: 100%;
   padding: 12px;
 }
 
-/* the wall: the tall target screen on the left, the instrument column on the right */
+/* the wall: the tall target screen on the left, the instrument column on the right, and the
+   attempt under both — the attempt is the width of the whole drill, because it holds the word's
+   IPA and the learner's own waveform side by side and both need the room */
 .drill-wall {
-  flex: 1 1 auto;
+  /* the wall is as tall as its panels need: a grid row sized by `auto` in a definite-height wall
+     collapses to nothing when the other rows have taken all the room */
+  flex: 0 0 auto;
   min-height: 0;
   display: grid;
   gap: 12px;
   grid-template-columns: minmax(0, 62fr) minmax(0, 38fr);
-  grid-template-rows: minmax(0, 1.3fr) minmax(0, 0.9fr) minmax(0, 1.15fr);
+  grid-template-rows: auto auto auto auto;
   grid-template-areas:
     "target measure"
     "target record"
-    "target score";
+    "target score"
+    "attempt attempt";
 }
 
 .drill-target {
@@ -48,6 +56,9 @@
 .drill-score {
   grid-area: score;
 }
+.drill-attempt {
+  grid-area: attempt;
+}
 
 /* a narrow window: one column, in reading order */
 @media (max-width: 1100px) {
@@ -58,34 +69,26 @@
     grid-template-areas:
       "target"
       "record"
+      "attempt"
       "measure"
       "score";
-  }
-  /* the panels stack in one column from here, so the drill has to grow past the viewport instead
-     of squeezing them into it — otherwise the panels overlap each other */
-  .drill {
-    height: auto;
-    min-height: 100%;
   }
 }
 
 /* a phone: everything the learner touches comes before everything they only watch (AGENTS.md).
    The record panel and the target screen are the ones you touch — the target holds the phone
-   slider, the body and the overlay settings — so they come first; the scorecard and the
-   measurement only show, so they follow. */
+   slider, the body and the overlay settings — so they come first; the attempt, the scorecard and
+   the measurement only show, so they follow. */
 @media (max-width: 640px) {
   .drill {
     padding: 8px;
     gap: 8px;
-    /* the phone scrolls: the drill grows past the viewport instead of squeezing every panel
-       into it, which clipped the record meter and the scorecard */
-    height: auto;
-    min-height: 100%;
   }
   .drill-wall {
     grid-template-areas:
       "record"
       "target"
+      "attempt"
       "score"
       "measure";
   }
@@ -465,6 +468,179 @@
   letter-spacing: 0.1em;
 }
 
+/* ------------------------------------------------------------------ the attempt panel */
+
+.drill-attempt .screen-body {
+  min-height: 0;
+  gap: 0;
+}
+
+.drill-attempt-body {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-x: hidden;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 10px 14px 14px;
+}
+
+/* the two IPA rows: the target's own, and the one the engine heard */
+.drill-attempt-ipa {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.drill-attempt-ipa-row {
+  display: grid;
+  grid-template-columns: 58px minmax(0, 1fr);
+  align-items: baseline;
+  gap: 10px;
+}
+
+.drill-attempt-ipa-name {
+  font-size: 11px;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--label-quiet);
+}
+
+/* one column per phone: the plan's phones, so the two rows line up */
+.drill-attempt-ipa-grid {
+  display: grid;
+  grid-template-columns: repeat(var(--cols, 1), minmax(0, 1fr));
+  gap: 2px 6px;
+}
+
+.drill-attempt-ipa-col {
+  display: flex;
+  align-items: baseline;
+  justify-content: center;
+  gap: 3px;
+  min-width: 0;
+}
+
+.drill-attempt-ipa-cell {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 2px;
+  font-size: 17px;
+  line-height: 1.2;
+  color: var(--ink);
+}
+
+/* a sound that was not made, or a sound the learner added: yellow, the colour of a problem */
+.drill-attempt-ipa-cell.is-off {
+  color: var(--yellow);
+}
+
+.drill-attempt-ipa-bracket {
+  color: var(--label-quiet);
+  font-size: 13px;
+}
+
+.drill-attempt-ipa-stress {
+  color: var(--amber);
+  font-size: 13px;
+}
+
+/* the strings as plain text, when they do not fit the plan */
+.drill-attempt-ipa-raw {
+  font-size: 17px;
+  letter-spacing: 0.04em;
+  color: var(--ink);
+}
+
+/* the learner's own waveform */
+.drill-attempt-wave {
+  position: relative;
+  flex: 0 0 auto;
+  width: 100%;
+}
+
+.drill-attempt-wave canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+/* the legend: what each line on the waveform is */
+.drill-attempt-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 18px;
+  font-size: 11px;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--label-quiet);
+}
+
+.drill-attempt-legend .is-plan {
+  color: var(--blue-mid);
+}
+
+.drill-attempt-legend .is-hold {
+  color: var(--amber);
+}
+
+.drill-attempt-legend .is-off {
+  color: var(--yellow);
+}
+
+/* the phone table: what each sound matched, and what is off about it */
+.drill-attempt-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 12px;
+  letter-spacing: 0.03em;
+  color: var(--label);
+}
+
+.drill-attempt-table th,
+.drill-attempt-table td {
+  text-align: left;
+  vertical-align: baseline;
+  padding: 5px 10px 5px 0;
+  border-top: 1px solid var(--frame);
+  font-weight: 400;
+}
+
+.drill-attempt-table thead th {
+  font-size: 11px;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--label-quiet);
+  border-top: none;
+}
+
+.drill-attempt-table tbody th {
+  font-size: 15px;
+  letter-spacing: 0.06em;
+  color: var(--ink);
+  width: 1%;
+  white-space: nowrap;
+}
+
+.drill-attempt-table td {
+  color: var(--label);
+}
+
+/* the row of a sound that is off: the note is yellow, like every other problem */
+.drill-attempt-table tr.is-off td:last-child {
+  color: var(--yellow);
+}
+
+/* the foot: what the numbers are measured against */
+.drill-attempt-foot {
+  margin: 0;
+  font-size: 11px;
+  line-height: 1.5;
+  letter-spacing: 0.03em;
+  color: var(--label-quiet);
+}
+
 /* ------------------------------------------------------------------ the scorecard */
 
 .drill-score .screen-body {
@@ -545,13 +721,13 @@
   letter-spacing: 0.08em;
 }
 
-/* the attempt, when the scoring service has produced one */
-.drill-attempt {
+/* the attempt, when the scorecard has produced one */
+.drill-score-attempt {
   border-top: 1px solid var(--frame);
   padding-top: 10px;
 }
 
-.drill-attempt-head {
+.drill-score-attempt-head {
   display: flex;
   flex-wrap: wrap;
   gap: 4px 14px;
@@ -723,7 +899,33 @@
 }
 
 .drill-ribbon-match.is-off {
-  color: #ffe14d;
+  color: var(--yellow);
+}
+
+/* the key to the two lines on the strip: the model's, and the learner's own */
+.drill-ribbon-legend {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 11px;
+  letter-spacing: 0.08em;
+  color: var(--label-quiet);
+}
+
+/* a swatch is a line of the colour it stands for, not a block */
+.drill-ribbon-swatch {
+  display: inline-block;
+  width: 14px;
+  height: 2px;
+  margin-left: 6px;
+}
+
+.drill-ribbon-swatch.is-model {
+  background: var(--amber);
+}
+
+.drill-ribbon-swatch.is-yours {
+  background: var(--white);
 }
 
 /* what the strip is for, said once, where the eye already is */
@@ -736,7 +938,7 @@
 
 /* ------------------------------------------------------------------ the settings row */
 
-/* the voice, the readings on the mouth, and the playback — each in its own panel */
+/* the voice, the readings on the mouth, and the playback — one strip inside the target's frame */
 .drill-target-settings {
   flex: 0 0 auto;
 }
@@ -744,62 +946,90 @@
 .drill-settings {
   display: flex;
   flex-direction: column;
-}
-
-.drill-panel {
+  gap: 7px;
+  padding: 9px 14px 10px;
   border-top: 1px solid var(--frame);
-  padding: 9px 14px 11px;
 }
 
-.drill-panel:first-child {
-  border-top: 0;
+.drill-settings-line {
+  display: flex;
+  align-items: center;
+  gap: 6px 16px;
+  flex-wrap: wrap;
 }
 
-.drill-panel-title {
-  margin: 0 0 8px;
+.drill-settings-label {
   font-size: 11px;
-  font-weight: 500;
-  letter-spacing: 0.18em;
+  letter-spacing: 0.14em;
   text-transform: uppercase;
   color: var(--label-quiet);
 }
 
-.drill-panel-body {
+.drill-settings-chips {
   display: flex;
   align-items: center;
-  gap: 10px 18px;
+  gap: 6px;
   flex-wrap: wrap;
 }
 
-.drill-panel-toggles {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(132px, 1fr));
-  gap: 6px 18px;
+/* the voice: the three calibrated bodies, and the triangle that moves between them */
+.drill-settings-voice {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
 }
 
-.drill-panel-sliders {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(168px, 1fr));
-  gap: 8px 24px;
+/* the pad is a control like the chips: framed in the same line, and never squeezed */
+.drill-settings-pad {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  padding: 1px 2px;
+  border: 1px solid var(--line-strong);
 }
 
-/* the settings' sliders are inset by half the 12 px thumb (styles.css), so the thumb never
+/* the pad keeps its own size: the triangle is 64 x 32 of SVG and is never stretched */
+.drill-settings-pad .body-pad {
+  flex: 0 0 auto;
+}
+
+.drill-settings-pad:hover {
+  border-color: var(--blue-mid);
+}
+
+/* the hand is on the pad: the frame lights like a lit chip */
+.drill-settings-pad:focus-within {
+  border-color: var(--blue);
+  box-shadow: 0 0 5px rgba(79, 182, 242, 0.35);
+}
+
+/* the two numbers: a bounded pair, so each label sits beside its own value */
+.drill-settings-sliders {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px 22px;
+  flex: 1 1 300px;
+  max-width: 460px;
+}
+
+/* the settings' sliders are inset by half the 7 px thumb (styles.css), so the thumb never
    crosses the column it sits in */
-.drill-panel-sliders .slider input[type="range"] {
-  width: calc(100% - 12px);
-  margin-inline: 6px;
+.drill-settings-sliders .slider input[type="range"] {
+  width: calc(100% - 7px);
+  margin-inline: 3.5px;
 }
 
 /* what a setting means, said in the drill's own words */
-.drill-panel-note {
-  margin: 8px 0 0;
+.drill-settings-note {
+  margin: 0;
   font-size: 11px;
   line-height: 1.45;
   letter-spacing: 0.04em;
   color: var(--label-quiet);
 }
 
-.drill-panel-note.is-busy {
+.drill-settings-note.is-busy {
   color: var(--amber);
 }
 

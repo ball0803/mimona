@@ -114,7 +114,24 @@ export async function openMic(onSample: (sample: MicSample) => void): Promise<Mi
       if (!chunks.length) return null;
       return wavBlob(chunks, ctx.sampleRate);
     },
+    async samples() {
+      if (!chunks.length) return null;
+      return concat(chunks);
+    },
   };
+}
+
+/** The chunks of the capture, joined into one array of samples: the voice, in order. */
+function concat(chunks: Float32Array[]): Float32Array {
+  let total = 0;
+  for (const c of chunks) total += c.length;
+  const out = new Float32Array(total);
+  let at = 0;
+  for (const c of chunks) {
+    out.set(c, at);
+    at += c.length;
+  }
+  return out;
 }
 
 /**
@@ -123,7 +140,7 @@ export async function openMic(onSample: (sample: MicSample) => void): Promise<Mi
  * A WAV is a header and then the samples as 16-bit PCM: every browser can decode one, and the
  * Web Audio API can play it back without any codec the platform might not have.
  */
-function wavBlob(chunks: Float32Array[], sampleRate: number): Blob {
+export function wavBlob(chunks: Float32Array[], sampleRate: number): Blob {
   let total = 0;
   for (const c of chunks) total += c.length;
   const buffer = new ArrayBuffer(44 + total * 2);

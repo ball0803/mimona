@@ -1,0 +1,786 @@
+/*
+ * The personal pronunciation dictionary's own rules.
+ *
+ * THE DESIGN SYSTEM IS NOT HERE. The palette, the type and the chrome are the vendored vector
+ * display's (`src/ui/styles.css`): pure black, thin glowing lines, Hershey caps, blue for the
+ * body and amber for the sound. Every colour and radius below is one of that stylesheet's custom
+ * properties — nothing is hardcoded, and nothing here restates the palette. The spacing follows
+ * the perception surface's scale (`src/exercise/hear.css`), which is the app's own.
+ *
+ * What this file does: lays the dictionary out (the collections, the word list, the word record)
+ * and gives the surface's own parts their shape. The screens themselves are the drill's own
+ * `Screen` and `Chip` components, so the dictionary looks like one app with the rest of it.
+ *
+ * THE TEXT IS READABLE: 11 px or larger, never in a line colour (`--blue-dim`, `--blue-mid`,
+ * `--frame`), and never dimmed by opacity.
+ */
+
+/* ------------------------------------------------------------------ the shell */
+
+.dict {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 12px;
+}
+
+/* ------------------------------------------------------------------ the collections */
+
+.dict-bar {
+  flex: 0 0 auto;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.dict-bar-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.dict-bar-label {
+  font-size: 11px;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--label-quiet);
+  margin-right: 4px;
+  min-width: 74px;
+}
+
+.dict-bar-note {
+  font-size: 11px;
+  letter-spacing: 0.08em;
+  color: var(--label-quiet);
+}
+
+/* a collection: its name, and how many words are in it */
+.chip.dict-collection {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 7px;
+}
+
+.dict-collection-count {
+  font-size: 11px;
+  letter-spacing: 0.08em;
+  color: var(--label-quiet);
+}
+
+.chip.dict-collection.on .dict-collection-count {
+  color: var(--ink);
+}
+
+/* the collection's query, said to the learner in one line */
+.dict-bar-query {
+  margin: 0;
+  font-size: 11px;
+  line-height: 1.5;
+  letter-spacing: 0.04em;
+  color: var(--label-quiet);
+}
+
+/* the typed word, offered as a lookup when the corpus does not hold it */
+.dict-lookup {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.dict-word.is-lookup {
+  border-style: dashed;
+}
+
+.dict-word.is-lookup .dict-word-ipa {
+  color: var(--label-quiet);
+}
+
+/* ------------------------------------------------------------------ the readings waiting */
+
+/* the panel appears only when a reading is waiting for the learner */
+.dict-choices .screen-body {
+  min-height: 0;
+  gap: 8px;
+}
+
+.dict-choice {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 10px;
+}
+
+.dict-choice-word {
+  margin: 0;
+  font-size: 12px;
+  letter-spacing: 0.04em;
+  color: var(--ink);
+}
+
+.dict-choice-word b {
+  font-weight: 500;
+  font-size: 12px;
+  letter-spacing: 0.08em;
+}
+
+.dict-choice-readings {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.chip.dict-choice-reading {
+  font-size: 12px;
+}
+
+/* ------------------------------------------------------------------ the wall */
+
+.dict-wall {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: grid;
+  gap: 12px;
+  grid-template-columns: minmax(0, 44fr) minmax(0, 56fr);
+  align-items: start;
+}
+
+/* a narrow window: one column, in reading order */
+@media (max-width: 1100px) {
+  .dict-wall {
+    grid-template-columns: minmax(0, 1fr);
+    grid-auto-rows: auto;
+  }
+  /* the screens stack, so the surface grows past the viewport instead of squeezing them into it */
+  .dict {
+    height: auto;
+    min-height: 100%;
+  }
+}
+
+/* ------------------------------------------------------------------ the list */
+
+.dict-list .screen-body,
+.dict-record .screen-body {
+  min-height: 0;
+  gap: 0;
+}
+
+.dict-list-body,
+.dict-record-body {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 10px 14px 14px;
+}
+
+/* ------------------------------------------------------------------ the filters */
+
+.dict-filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 10px;
+}
+
+.dict-filter {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  border: 1px solid var(--line-strong);
+  padding: 4px 9px;
+}
+
+.dict-filter-label {
+  font-size: 11px;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--label-quiet);
+}
+
+.dict-filter input,
+.dict-filter select {
+  appearance: none;
+  background: transparent;
+  border: 0;
+  outline: none;
+  color: var(--ink);
+  font-family: var(--font);
+  font-weight: 500;
+  font-size: 12px;
+  letter-spacing: 0.08em;
+  padding: 1px 2px;
+  min-width: 8em;
+}
+
+.dict-filter input::placeholder {
+  color: var(--label-quiet);
+}
+
+.dict-filter:focus-within {
+  border-color: var(--blue);
+}
+
+/* ------------------------------------------------------------------ the recurring phones */
+
+.dict-detector {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  padding-top: 8px;
+  border-top: 1px solid var(--frame);
+}
+
+.dict-detector-title {
+  margin: 0;
+  font-size: 11px;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--label-quiet);
+}
+
+.dict-detector-phones {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* one recurring phone: its IPA, and how many saved words hold it */
+.chip.dict-phone {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 7px;
+}
+
+.dict-phone-ipa {
+  font-size: 14px;
+  text-transform: none;
+  color: var(--amber);
+}
+
+.dict-phone-words {
+  font-size: 11px;
+  letter-spacing: 0.08em;
+  color: var(--label-quiet);
+}
+
+.chip.dict-phone.on .dict-phone-words {
+  color: var(--ink);
+}
+
+/* ------------------------------------------------------------------ the word list */
+
+.dict-words {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.dict-word {
+  appearance: none;
+  display: grid;
+  width: 100%;
+  text-align: left;
+  gap: 2px 10px;
+  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-areas:
+    "text score"
+    "ipa trend"
+    "phones attempts";
+  background: transparent;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-s);
+  padding: 7px 10px;
+  cursor: pointer;
+  font-family: var(--font);
+}
+
+.dict-word:hover {
+  border-color: var(--blue-mid);
+}
+
+.dict-word.is-selected {
+  border-color: var(--blue);
+  box-shadow: 0 0 5px var(--caliper-dim), inset 0 0 4px var(--caliper-dim);
+}
+
+.dict-word-text {
+  grid-area: text;
+  font-size: 15px;
+  font-weight: 500;
+  letter-spacing: 0.04em;
+  color: var(--ink);
+  overflow-wrap: anywhere;
+}
+
+.dict-word-ipa {
+  grid-area: ipa;
+  font-size: 13px;
+  letter-spacing: 0.02em;
+  color: var(--amber);
+}
+
+.dict-word-score {
+  grid-area: score;
+  font-size: 12px;
+  letter-spacing: 0.06em;
+  color: var(--label);
+  text-align: right;
+}
+
+.dict-word-trend {
+  grid-area: trend;
+  font-size: 11px;
+  letter-spacing: 0.06em;
+  color: var(--label-quiet);
+  text-align: right;
+}
+
+.dict-word-phones {
+  grid-area: phones;
+  font-size: 11px;
+  letter-spacing: 0.06em;
+  color: var(--label-quiet);
+  overflow-wrap: anywhere;
+}
+
+.dict-word-attempts {
+  grid-area: attempts;
+  font-size: 11px;
+  letter-spacing: 0.06em;
+  color: var(--label-quiet);
+  text-align: right;
+}
+
+/* the word's failing sounds are the problem, so they wear the problem's colour */
+.dict-word-phones.is-failing {
+  color: var(--red);
+}
+
+/* ------------------------------------------------------------------ the record */
+
+.dict-record-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 16px;
+}
+
+.dict-record-word {
+  margin: 0;
+  font-size: 24px;
+  font-weight: 500;
+  letter-spacing: 0.06em;
+  color: var(--ink);
+  text-shadow: var(--glow-blue);
+}
+
+.dict-record-ipa {
+  font-size: 16px;
+  color: var(--amber);
+}
+
+/* a region of the record: its title, then its body */
+.dict-region {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding-top: 9px;
+  border-top: 1px solid var(--frame);
+}
+
+.dict-region-title {
+  margin: 0;
+  font-size: 11px;
+  font-weight: 500;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--label-quiet);
+}
+
+.dict-facts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 26px;
+  margin: 0;
+}
+
+.dict-fact {
+  display: flex;
+  align-items: baseline;
+  gap: 7px;
+}
+
+.dict-fact dt {
+  font-size: 11px;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--label-quiet);
+}
+
+.dict-fact dd {
+  margin: 0;
+  font-size: 13px;
+  color: var(--ink);
+}
+
+/* the IPA is the sound, so it wears the sound's colour */
+.dict-ipa {
+  font-size: 14px;
+  color: var(--amber);
+}
+
+/* ------------------------------------------------------------------ the pronunciations */
+
+.dict-variant {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 6px 0;
+  border-bottom: 1px solid var(--frame);
+}
+
+.dict-variant:last-child {
+  border-bottom: 0;
+}
+
+.dict-variant-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 14px;
+}
+
+.dict-variant-accent {
+  font-size: 12px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--label);
+}
+
+.dict-variant-ipa {
+  font-size: 15px;
+  color: var(--amber);
+}
+
+.dict-variant-syllables {
+  font-size: 12px;
+  letter-spacing: 0.04em;
+  color: var(--label-quiet);
+}
+
+/* the ordered phones of a pronunciation */
+.dict-phones {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.dict-phone-cell {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 6px;
+  border: 1px solid var(--line);
+  padding: 2px 7px;
+}
+
+.dict-phone-ipa-cell {
+  font-size: 14px;
+  color: var(--amber);
+}
+
+.dict-phone-id {
+  font-size: 10px;
+  letter-spacing: 0.04em;
+  color: var(--label-quiet);
+}
+
+/* ------------------------------------------------------------------ the reference audio */
+
+.dict-audio {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.dict-audio-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 16px;
+}
+
+.dict-audio-plan {
+  margin: 0;
+  font-size: 12px;
+  line-height: 1.5;
+  letter-spacing: 0.04em;
+  color: var(--label-quiet);
+}
+
+/* ------------------------------------------------------------------ the breakdown */
+
+.dict-breakdown {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.dict-breakdown-phone {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  border: 1px solid var(--line);
+  padding: 7px 9px;
+}
+
+.dict-breakdown-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 12px;
+}
+
+.dict-breakdown-ipa {
+  font-size: 16px;
+  color: var(--amber);
+}
+
+.dict-breakdown-kind {
+  font-size: 11px;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--label-quiet);
+}
+
+.dict-breakdown-id {
+  font-size: 10px;
+  letter-spacing: 0.04em;
+  color: var(--label-quiet);
+}
+
+/* one sub-score: its name, its value, what it measures and what it is compared against */
+.dict-subscores {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.dict-subscore {
+  display: grid;
+  grid-template-columns: minmax(7em, max-content) minmax(0, 1fr);
+  align-items: baseline;
+  gap: 1px 10px;
+}
+
+.dict-subscore-name {
+  grid-column: 1;
+  font-size: 11px;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--label-quiet);
+}
+
+.dict-subscore-value {
+  grid-column: 2;
+  font-size: 13px;
+  color: var(--ink);
+}
+
+.dict-subscore-value.is-missing {
+  font-size: 12px;
+  letter-spacing: 0.04em;
+  color: var(--label-quiet);
+}
+
+.dict-subscore-text {
+  grid-column: 1 / -1;
+  margin: 0;
+  font-size: 11px;
+  line-height: 1.5;
+  letter-spacing: 0.04em;
+  color: var(--label-quiet);
+}
+
+.dict-subscore-text b {
+  font-weight: 500;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--label);
+  margin-right: 5px;
+}
+
+/* why a score is missing: the reason the corpus gave, in its own words */
+.dict-reason {
+  grid-column: 1 / -1;
+  margin: 0;
+  font-size: 12px;
+  line-height: 1.5;
+  letter-spacing: 0.04em;
+  color: var(--label);
+}
+
+/* ------------------------------------------------------------------ the history */
+
+.dict-history {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+
+.dict-attempt {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  border-left: 2px solid var(--frame);
+  padding-left: 9px;
+}
+
+.dict-attempt-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 3px 14px;
+}
+
+.dict-attempt-when {
+  font-size: 11px;
+  letter-spacing: 0.06em;
+  color: var(--label-quiet);
+}
+
+.dict-attempt-context {
+  font-size: 12px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--label);
+}
+
+.dict-attempt-overall {
+  font-size: 13px;
+  color: var(--ink);
+}
+
+.dict-attempt-note {
+  margin: 0;
+  font-size: 12px;
+  line-height: 1.5;
+  letter-spacing: 0.03em;
+  color: var(--label-quiet);
+}
+
+.dict-attempt-note b {
+  font-weight: 500;
+  font-size: 11px;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--label);
+  margin-right: 5px;
+}
+
+/* ------------------------------------------------------------------ the recommendations */
+
+.dict-recommend {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.dict-recommend li {
+  font-size: 13px;
+  line-height: 1.5;
+  letter-spacing: 0.03em;
+  color: var(--ink);
+}
+
+.dict-recommend li::before {
+  content: "→ ";
+  color: var(--amber);
+}
+
+/* ------------------------------------------------------------------ the states */
+
+.dict-note {
+  margin: 0;
+  font-size: 12px;
+  line-height: 1.5;
+  letter-spacing: 0.04em;
+  color: var(--label-quiet);
+}
+
+.dict-note b {
+  font-weight: 500;
+  font-size: 11px;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--label);
+  margin-right: 6px;
+}
+
+.dict-waiting {
+  margin: 0;
+  font-size: 12px;
+  line-height: 1.5;
+  letter-spacing: 0.04em;
+  color: var(--label-quiet);
+}
+
+.dict-error {
+  margin: 0;
+  max-width: 46rem;
+}
+
+/* the preview has no store: the dictionary says so, and does not pretend to be empty */
+.dict-preview-screen .screen-body {
+  min-height: 0;
+  gap: 0;
+}
+
+.dict-preview {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px 14px 14px;
+}
+
+.dict-preview-title {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 500;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--ink);
+  text-shadow: var(--glow-blue);
+}
+
+.dict-preview-text {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.55;
+  letter-spacing: 0.03em;
+  color: var(--label);
+  max-width: 52rem;
+}

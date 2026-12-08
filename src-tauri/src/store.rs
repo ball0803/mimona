@@ -20,6 +20,14 @@
 //! not evidence of anything ([[lat.md/adr/0002-native-speaker-norms-as-ground-truth]]). A
 //! recording stays deletable, because a retention policy will have to remove audio the learner no
 //! longer needs; the attempt row still says what was attempted.
+//!
+//! AN EXERCISE SESSION IS NOT AN ATTEMPT: a perception run measures what the learner heard, not
+//! what they said, so it is kept as its own table as an opaque blob — the template's parameters
+//! and the template's result, kept as they arrived. It never reaches `attempts`,
+//! `phone_assessments` or `recordings`, because those three are the scorecard's own and a
+//! perception exercise has no scorecard ([[lat.md/specs/lesson-package]] §3 R-6).
+
+// @lat: [[lat.md/architecture/exercise-runtime]]
 
 use std::path::{Path, PathBuf};
 use std::sync::Mutex;
@@ -30,10 +38,15 @@ use rusqlite::{params, Connection, OptionalExtension};
 use serde::{Deserialize, Serialize};
 use ulid::Ulid;
 
+use crate::exercise::{self, ExerciseSession, Template};
 use crate::scorecard::{self, Scorecard};
 
 /// The schema version this code writes. It is the database's `PRAGMA user_version`.
-const SCHEMA_VERSION: i64 = 1;
+///
+/// IT IS BUMPED FOR EVERY TABLE THAT IS ADDED: the schema batch only runs when the version
+/// differs, so a table added without a bump would never appear on a database that is already
+/// open.
+const SCHEMA_VERSION: i64 = 4;
 
 /// The database file's name, inside the app's data folder.
 const DATABASE_NAME: &str = "phoneme-coach.sqlite3";
@@ -49,6 +62,12 @@ const MAX_ATTEMPTS: u32 = 500;
 
 /// The attempts `list_attempts` returns when the caller does not say.
 const DEFAULT_ATTEMPTS: u32 = 50;
+
+/// The most exercise sessions `list_exercise_sessions` will ever return.
+const MAX_SESSIONS: u32 = 500;
+
+/// The exercise sessions `list_exercise_sessions` returns when the caller does not say.
+const DEFAULT_SESSIONS: u32 = 50;
 
 /// The schema. Every statement is idempotent, so opening a store twice is harmless.
 const SCHEMA: &str = r#"
@@ -87,7 +106,19 @@ CREATE TABLE IF NOT EXISTS recordings (
     FOREIGN KEY (attempt_id) REFERENCES attempts(id)
 );
 
+CREATE TABLE IF NOT EXISTS exercise_sessions (
+    id              TEXT NOT NULL PRIMARY KEY,
+    template        TEXT NOT NULL,
+    kind            TEXT NOT NULL,
+    exercise_id     TEXT NOT NULL,
+    parameters_json TEXT NOT NULL,
+    result_json     TEXT NOT NULL,
+    at              TEXT NOT NULL
+);
+
 CREATE INDEX IF NOT EXISTS phone_assessments_by_ipa ON phone_assessments (ipa);
+
+CREATE INDEX IF NOT EXISTS exercise_sessions_by_exercise ON exercise_sessions (exercise_id);
 
 CREATE TRIGGER IF NOT EXISTS attempts_are_append_only_update
 BEFORE UPDATE ON attempts
@@ -111,6 +142,127 @@ CREATE TRIGGER IF NOT EXISTS phone_assessments_are_append_only_delete
 BEFORE DELETE ON phone_assessments
 BEGIN
     SELECT RAISE(ABORT, 'a phone assessment is never deleted');
+END;
+
+CREATE TRIGGER IF NOT EXISTS exercise_sessions_are_append_only_update
+BEFORE UPDATE ON exercise_sessions
+BEGIN
+    SELECT RAISE(ABORT, 'an exercise session is never rewritten');
+END;
+
+CREATE TRIGGER IF NOT EXISTS exercise_sessions_are_append_only_delete
+BEFORE DELETE ON exercise_sessions
+BEGIN
+    SELECT RAISE(ABORT, 'an exercise session is never deleted');
+END;
+
+CREATE TABLE IF NOT EXISTS words (
+    id            TEXT    NOT NULL PRIMARY KEY,
+    text          TEXT    NOT NULL,
+    language      TEXT    NOT NULL,
+    reason        TEXT    NOT NULL,
+    source_import TEXT,
+    bookmarked    INTEGER NOT NULL DEFAULT 0,
+    created_at_ms INTEGER NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS word_variants (
+    id             TEXT    NOT NULL PRIMARY KEY,
+    word_id        TEXT    NOT NULL REFERENCES words(id),
+    accent         TEXT    NOT NULL,
+    ipa            TEXT    NOT NULL,
+    syllables      TEXT,
+    primary_variant INTEGER NOT NULL DEFAULT 0
+);
+
+CREATE TABLE IF NOT EXISTS phonemes (
+    language TEXT NOT NULL,
+    phone_id TEXT NOT NULL,
+    ipa      TEXT NOT NULL,
+    kind     TEXT,
+    PRIMARY KEY (language, phone_id)
+);
+
+CREATE TABLE IF NOT EXISTS word_phones (
+    variant_id TEXT    NOT NULL REFERENCES word_variants(id),
+    position   INTEGER NOT NULL,
+    phone_id   TEXT    NOT NULL,
+    ipa        TEXT    NOT NULL,
+    PRIMARY KEY (variant_id, position)
+);
+
+CREATE TABLE IF NOT EXISTS word_attempts (
+    attempt_id     TEXT    NOT NULL PRIMARY KEY REFERENCES attempts(id),
+    word_id        TEXT    NOT NULL REFERENCES words(id),
+    context_kind   TEXT    NOT NULL,
+    context_ref    TEXT,
+    recorded_at_ms INTEGER NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS word_progress (
+    word_id       TEXT    NOT NULL PRIMARY KEY REFERENCES words(id),
+    first_seen_ms INTEGER NOT NULL,
+    last_seen_ms  INTEGER NOT NULL,
+    attempts      INTEGER NOT NULL,
+    overall       REAL,
+    first_overall REAL,
+    trend         REAL
+);
+
+CREATE TABLE IF NOT EXISTS phone_mastery (
+    language TEXT    NOT NULL,
+    phone_id TEXT    NOT NULL,
+    attempts INTEGER NOT NULL,
+    scored   INTEGER NOT NULL,
+    mean     REAL,
+    last     REAL,
+    PRIMARY KEY (language, phone_id)
+);
+
+CREATE TABLE IF NOT EXISTS word_schedule (
+    word_id          TEXT    NOT NULL PRIMARY KEY REFERENCES words(id),
+    due_at_ms        INTEGER NOT NULL,
+    interval_days    INTEGER NOT NULL,
+    rule             TEXT    NOT NULL,
+    last_practiced_ms INTEGER
+);
+
+CREATE TABLE IF NOT EXISTS imports (
+    id          TEXT    NOT NULL PRIMARY KEY,
+    importer_id TEXT    NOT NULL,
+    source      TEXT    NOT NULL,
+    at_ms       INTEGER NOT NULL,
+    entries     INTEGER NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS import_entries (
+    import_id TEXT NOT NULL REFERENCES imports(id),
+    word_id   TEXT NOT NULL REFERENCES words(id),
+    PRIMARY KEY (import_id, word_id)
+);
+
+CREATE TABLE IF NOT EXISTS import_choices (
+    id                TEXT    NOT NULL PRIMARY KEY,
+    import_id         TEXT    NOT NULL REFERENCES imports(id),
+    word              TEXT    NOT NULL,
+    language          TEXT    NOT NULL,
+    accent            TEXT,
+    syllables         TEXT,
+    alternatives_json TEXT    NOT NULL
+);
+
+CREATE INDEX IF NOT EXISTS words_by_language        ON words (language);
+CREATE INDEX IF NOT EXISTS words_by_text            ON words (text);
+CREATE INDEX IF NOT EXISTS word_attempts_by_word    ON word_attempts (word_id);
+CREATE INDEX IF NOT EXISTS word_phones_by_variant   ON word_phones (variant_id);
+CREATE INDEX IF NOT EXISTS phone_mastery_by_phone   ON phone_mastery (language, phone_id);
+CREATE INDEX IF NOT EXISTS word_schedule_by_due     ON word_schedule (due_at_ms);
+CREATE INDEX IF NOT EXISTS import_choices_by_import ON import_choices (import_id);
+
+CREATE TRIGGER IF NOT EXISTS word_attempts_are_append_only_update
+BEFORE UPDATE ON word_attempts
+BEGIN
+    SELECT RAISE(ABORT, 'a word attempt context is never rewritten');
 END;
 "#;
 
@@ -235,7 +387,7 @@ impl Store {
     }
 
     /// Run `work` against the database, opening it if this is the first call.
-    fn with_connection<T>(
+    pub(crate) fn with_connection<T>(
         &self,
         work: impl FnOnce(&Connection) -> Result<T, String>,
     ) -> Result<T, String> {
@@ -355,6 +507,88 @@ impl Store {
                 progress.push(row.map_err(|e| format!("the progress could not be read: {e}"))?);
             }
             Ok(progress)
+        })
+    }
+
+    /// Record an exercise session, and return it as it was stored.
+    ///
+    /// THE SESSION IS A BLOB: the parameters and the result are kept exactly as they arrived, so
+    /// the template that wrote them reads back what it wrote and the store learns nothing about
+    /// what a perception run contains.
+    pub fn record_session(&self, session: ExerciseSession) -> Result<ExerciseSession, String> {
+        let mut session = session;
+        if session.id.trim().is_empty() {
+            session.id = format!("ses_{}", Ulid::from_datetime(SystemTime::now()));
+        }
+        check_session_id(&session.id)?;
+        if session.exercise_id.trim().is_empty() {
+            return Err("the session names no exercise".to_string());
+        }
+        if session.kind.trim().is_empty() {
+            return Err("the session names no kind".to_string());
+        }
+        if session.at.trim().is_empty() {
+            session.at = exercise::now_rfc3339();
+        }
+
+        let parameters_json = serde_json::to_string(&session.parameters)
+            .map_err(|e| format!("the session's parameters could not be read: {e}"))?;
+        let result_json = serde_json::to_string(&session.result)
+            .map_err(|e| format!("the session's result could not be read: {e}"))?;
+        let template = session.template.name().to_string();
+
+        self.with_connection(|connection| {
+            connection
+                .execute(
+                    "INSERT INTO exercise_sessions
+                         (id, template, kind, exercise_id, parameters_json, result_json, at)
+                     VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)",
+                    params![
+                        session.id,
+                        template,
+                        session.kind,
+                        session.exercise_id,
+                        parameters_json,
+                        result_json,
+                        session.at,
+                    ],
+                )
+                .map_err(|e| {
+                    if is_unique_violation(&e) {
+                        format!("there is already a session with the id {}", session.id)
+                    } else {
+                        format!("the session could not be written: {e}")
+                    }
+                })?;
+            Ok(())
+        })?;
+
+        Ok(session)
+    }
+
+    /// The exercise sessions, newest first.
+    ///
+    /// THE ORDER IS THE TIMESTAMP'S: the sessions carry the time they were run, and they are
+    /// listed in the reverse of it, so the learner sees the last thing they did first.
+    pub fn list_sessions(&self, limit: Option<u32>) -> Result<Vec<ExerciseSession>, String> {
+        let limit = limit.unwrap_or(DEFAULT_SESSIONS).clamp(1, MAX_SESSIONS);
+        self.with_connection(|connection| {
+            let mut statement = connection
+                .prepare(
+                    "SELECT id, template, kind, exercise_id, parameters_json, result_json, at
+                       FROM exercise_sessions
+                      ORDER BY at DESC, id DESC
+                      LIMIT ?1",
+                )
+                .map_err(|e| format!("the exercise sessions could not be read: {e}"))?;
+            let rows = statement
+                .query_map(params![limit], read_session_row)
+                .map_err(|e| format!("the exercise sessions could not be read: {e}"))?;
+            let mut sessions = Vec::new();
+            for row in rows {
+                sessions.push(row.map_err(|e| format!("a session could not be read: {e}"))?);
+            }
+            Ok(sessions)
         })
     }
 
@@ -498,6 +732,46 @@ pub fn phone_progress(
     ipa: Option<String>,
 ) -> Result<Vec<PhoneProgress>, String> {
     store.progress(ipa.as_deref())
+}
+
+/// Score a run of a perception exercise and record it as a session.
+///
+/// THE RUN IS SCORED HERE, BY THE CORE: the client sends the exercise and what the learner chose,
+/// and the core turns that into the run. One answer key, and the client never keeps a second copy
+/// of it.
+///
+/// THE SESSION IS NEVER AN ATTEMPT: a perception run is kept in its own table, and nothing it
+/// carries reaches the scorecard's tables. The exercise is stored as the session's parameters,
+/// verbatim, so the run can be read back later without re-deriving it from the content.
+#[tauri::command]
+pub fn record_exercise_session(
+    store: tauri::State<'_, Store>,
+    exercise: exercise::PerceptionExercise,
+    answers: Vec<exercise::PerceptionAnswer>,
+) -> Result<exercise::PerceptionRun, String> {
+    let run = exercise::score(&exercise, &answers)?;
+    let session = ExerciseSession {
+        id: String::new(),
+        template: Template::Perception,
+        kind: exercise.kind.name().to_string(),
+        exercise_id: exercise.id.clone(),
+        parameters: serde_json::to_value(&exercise)
+            .map_err(|e| format!("the exercise could not be read: {e}"))?,
+        result: serde_json::to_value(&run)
+            .map_err(|e| format!("the run could not be read: {e}"))?,
+        at: run.at.clone(),
+    };
+    store.record_session(session)?;
+    Ok(run)
+}
+
+/// The exercise sessions, newest first.
+#[tauri::command]
+pub fn list_exercise_sessions(
+    store: tauri::State<'_, Store>,
+    limit: Option<u32>,
+) -> Result<Vec<ExerciseSession>, String> {
+    store.list_sessions(limit)
 }
 
 /// An attempt, checked and ready to write.
@@ -727,6 +1001,28 @@ fn check_attempt_id(id: &str) -> Result<(), String> {
     Ok(())
 }
 
+/// Check a session id: it names a row, so it must be neither empty nor a path.
+fn check_session_id(id: &str) -> Result<(), String> {
+    if id.is_empty() {
+        return Err("the session has no id".to_string());
+    }
+    if id.len() > MAX_ATTEMPT_ID {
+        return Err(format!(
+            "the session's id is {} characters, and the longest is {MAX_ATTEMPT_ID}",
+            id.len()
+        ));
+    }
+    if !id
+        .chars()
+        .all(|c| c.is_ascii_alphanumeric() || c == '_' || c == '-')
+    {
+        return Err(format!(
+            "the session's id {id} has a character that is not a letter, a digit, an underscore or a dash"
+        ));
+    }
+    Ok(())
+}
+
 /// Open the database, and bring it up to this version's schema.
 fn open_database(root: &Path) -> Result<Connection, String> {
     std::fs::create_dir_all(root)
@@ -857,7 +1153,26 @@ fn read_attempt_row(row: &rusqlite::Row<'_>) -> rusqlite::Result<AttemptRow> {
     })
 }
 
-/// Read one phone's progress.
+/// Read one exercise session row.
+///
+/// THE BLOB IS READ BACK AS JSON: the store does not know what a template's result holds, so it
+/// keeps the JSON as it is and hands it to the template that wrote it.
+fn read_session_row(row: &rusqlite::Row<'_>) -> rusqlite::Result<ExerciseSession> {
+    let template: String = row.get(1)?;
+    let parameters_json: String = row.get(4)?;
+    let result_json: String = row.get(5)?;
+    Ok(ExerciseSession {
+        id: row.get(0)?,
+        template: Template::from_name(&template).unwrap_or(Template::Perception),
+        kind: row.get(2)?,
+        exercise_id: row.get(3)?,
+        parameters: serde_json::from_str(&parameters_json).unwrap_or(serde_json::Value::Null),
+        result: serde_json::from_str(&result_json).unwrap_or(serde_json::Value::Null),
+        at: row.get(6)?,
+    })
+}
+
+/// Read a phone's progress.
 fn read_progress(row: &rusqlite::Row<'_>) -> rusqlite::Result<PhoneProgress> {
     Ok(PhoneProgress {
         ipa: row.get(0)?,
@@ -932,6 +1247,14 @@ mod tests {
                 focus: Some("ə".to_string()),
                 version: 1,
             },
+            confidence: Some(scorecard::Confidence { value: 0.82 }),
+            limitations: vec![String::from(
+                "the prosody score is measured but is not included in the overall",
+            )],
+            intelligibility: Some(scorecard::Intelligibility {
+                understood: true,
+                source: String::from("wer"),
+            }),
             phones: vec![scorecard::PhoneScore {
                 ipa: "ə".to_string(),
                 kind: "vowel".to_string(),
@@ -987,6 +1310,136 @@ mod tests {
             scorecard: None,
             recording: None,
         }
+    }
+
+    /// A perception session, with the parameters and the result the template would hand over.
+    fn session(exercise_id: &str, at: &str) -> ExerciseSession {
+        ExerciseSession {
+            id: String::new(),
+            template: Template::Perception,
+            kind: "minimal_pair".to_string(),
+            exercise_id: exercise_id.to_string(),
+            parameters: serde_json::json!({ "played": 1 }),
+            result: serde_json::json!({ "correct": 2, "total": 3 }),
+            at: at.to_string(),
+        }
+    }
+
+    /// A session survives the app restarting, with its parameters and its result readable.
+    #[test]
+    fn a_session_survives_the_app_restarting() {
+        let folder = root();
+        let store = Store::new(folder.path().to_path_buf());
+        let recorded = store
+            .record_session(session("en.perception.minimal_pairs", "2026-03-01T09:00:00.000000Z"))
+            .expect("the session is recorded");
+        assert!(!recorded.id.is_empty(), "the store named the session");
+
+        // A new store over the same folder is the app starting again.
+        let reopened = Store::new(folder.path().to_path_buf());
+        let sessions = reopened
+            .list_sessions(None)
+            .expect("the sessions are read");
+
+        assert_eq!(sessions.len(), 1, "the session is still there");
+        assert_eq!(sessions[0], recorded, "the session is the same one");
+        assert_eq!(
+            sessions[0].parameters,
+            serde_json::json!({ "played": 1 }),
+            "the parameters come back as they went in"
+        );
+        assert_eq!(
+            sessions[0].result,
+            serde_json::json!({ "correct": 2, "total": 3 }),
+            "the result comes back as it went in"
+        );
+        assert_eq!(sessions[0].template, Template::Perception);
+    }
+
+    /// The sessions are listed newest first.
+    #[test]
+    fn the_sessions_are_listed_newest_first() {
+        let folder = root();
+        let store = Store::new(folder.path().to_path_buf());
+        store
+            .record_session(session("en.perception.minimal_pairs", "2026-03-01T09:00:00.000000Z"))
+            .expect("the older session is recorded");
+        store
+            .record_session(session("en.perception.pronunciation_choice", "2026-04-02T10:00:00.000000Z"))
+            .expect("the newer session is recorded");
+
+        let sessions = store.list_sessions(None).expect("the sessions are read");
+        assert_eq!(sessions.len(), 2);
+        assert_eq!(
+            sessions[0].exercise_id, "en.perception.pronunciation_choice",
+            "the newest session is first"
+        );
+        assert_eq!(sessions[1].exercise_id, "en.perception.minimal_pairs");
+    }
+
+    /// A database written by the old schema gains the exercise table: the schema is run again
+    /// when the version is older than this code's.
+    #[test]
+    fn a_store_written_by_the_old_schema_gains_the_exercise_table() {
+        let folder = root();
+        {
+            let connection = Connection::open(folder.path().join(DATABASE_NAME))
+                .expect("a database");
+            connection
+                .execute_batch("PRAGMA user_version = 1;")
+                .expect("the old version is written");
+        }
+
+        let store = Store::new(folder.path().to_path_buf());
+        store
+            .record_session(session("en.perception.minimal_pairs", "2026-03-01T09:00:00.000000Z"))
+            .expect("the session is recorded, so the table is there");
+
+        let sessions = store.list_sessions(None).expect("the sessions are read");
+        assert_eq!(sessions.len(), 1, "the table was created by the migration");
+    }
+
+    /// A session is never rewritten.
+    #[test]
+    fn a_session_is_never_rewritten() {
+        let folder = root();
+        let store = Store::new(folder.path().to_path_buf());
+        store
+            .record_session(session("en.perception.minimal_pairs", "2026-03-01T09:00:00.000000Z"))
+            .expect("the session is recorded");
+
+        let error = store
+            .with_connection(|connection| {
+                connection
+                    .execute(
+                        "UPDATE exercise_sessions SET kind = 'other'",
+                        [],
+                    )
+                    .map_err(|e| e.to_string())
+            })
+            .expect_err("the update is refused");
+        assert!(error.contains("never rewritten"), "the error says so: {error}");
+    }
+
+    /// A session with no id, no kind or no exercise is refused.
+    #[test]
+    fn a_session_that_names_nothing_is_refused() {
+        let folder = root();
+        let store = Store::new(folder.path().to_path_buf());
+
+        let mut nothing = session("", "2026-03-01T09:00:00.000000Z");
+        nothing.exercise_id = String::new();
+        let error = store
+            .record_session(nothing)
+            .expect_err("the session names no exercise");
+        assert!(error.contains("no exercise"), "the error says so: {error}");
+
+        let mut nothing = session("en.perception.minimal_pairs", "2026-03-01T09:00:00.000000Z");
+        nothing.kind = String::new();
+        let error = store
+            .record_session(nothing)
+            .expect_err("the session names no kind");
+        assert!(error.contains("no kind"), "the error says so: {error}");
     }
 
     #[test]

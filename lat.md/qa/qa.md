@@ -36,22 +36,27 @@ The layers of verification, what each covers, and when it runs.
 | --- | --- | --- |
 | **Unit** | the normaliser, the vocab mapping, the scoring transforms, the norms derivation | every change |
 | **Contract** | the target spec and the scoring spec against the reference implementation | when a spec changes |
-| **Golden** | rendered target audio and scorecards against stored fixtures | every change to synthesis or scoring |
+| **Engine-backed** | the frontend's pure logic against the engine's own answers, taken from the WebAssembly build the browser preview runs | every change to synthesis or scoring |
+| **Golden** | rendered target audio and scorecards against stored fixtures — **planned, not built yet** | every change to synthesis or scoring |
 | **Benchmark** | alignment against MFA; norms against known acoustic facts | before each phase gate |
 | **Manual** | the drill loop on Linux and on a real Android device | before any release |
 
 ## Golden fixtures
 
-Two fixture sets, both stored in the repository, both regenerated deliberately:
+Two fixture sets, neither of which exists in the repository today:
 
 - **Target fixtures** — for each curriculum word, the rendered audio plus the full target spec.
   A change in Chimera's planner, the inventory or the body definitions changes these, and the diff
-  is reviewed as a *behavioural* change.
+  is reviewed as a *behavioural* change. **Not built yet.**
 - **Score fixtures** — for a fixed set of recorded attempts, the phone timeline and the scorecard.
   A change in the scoring code changes these, and the diff shows exactly which sub-score moved
-  and by how much.
+  and by how much. **Not built yet** — this is the planned Phase-3 item **T3.10**
+  ([[lat.md/plans/work-plan]]).
 
-A golden diff is the reviewable unit of change for a system whose output is acoustic.
+What exists today is the layer beneath them: the frontend's pure logic is checked against the
+**engine itself**, through the same WebAssembly build the browser preview runs
+([[lat.md/adr/0008-browser-preview-runs-the-drills-own-core]]), so there is no stored render to
+drift from. The golden diff is the reviewable unit of change for a system whose output is acoustic.
 
 ## Manual verification
 

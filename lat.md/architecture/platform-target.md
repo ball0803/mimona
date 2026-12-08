@@ -51,10 +51,11 @@ The engine stays exactly as it is. This is the layer that already works.
   — is unchanged, because it is the reason the mouth cannot disagree with the sound.
 
 **The one change:** the core stops deciding that the language is English. `plan_word` currently
-calls `EnglishG2P` and sets `english_speech: true` unconditionally
-(`target.rs:349`, `target.rs:441-471`); the pack decides instead. The three commands that already
-exist and are never called — `plan_target`, `render_target`, `sample_rate`
-(`lib.rs:54-66`) — are the natural place for that seam.
+plans through `EnglishG2P` and sets `english_speech: true` unconditionally
+(`crates/drill-core/src/target.rs:535-570`, `crates/drill-core/src/dictionary.rs:19-36`); the pack
+decides instead. The three commands that already exist and that the live frontend never calls —
+`plan_target`, `render_target`, `sample_rate` (`src-tauri/src/lib.rs:107-110`) — are the natural
+place for that seam.
 
 ## Layer 2 — the language pack
 
@@ -167,13 +168,17 @@ The durable state, and the thing the vision's dictionary is made of.
 | `imports` | which importer ran, over what source, when, how many entries | provenance, so an import can be undone |
 
 **The recurring-problem detector is a query over `phone_mastery`**, not a new subsystem: a phone
-that appears in the assessments of several saved words is a recurring problem, and the lesson
-recommendation follows from it. This is why the store is the first thing to build.
+that is in several saved words is a recurring problem, and the lesson recommendation follows from
+it. This is why the store is the first thing to build.
 
 The store's first slice is built: **T1.5** in [[lat.md/plans/work-plan]] gave the app a durable
 SQLite store of attempts, scorecards, recordings and per-phone progress
-([[lat.md/architecture/store]]). The dictionary's own tables — `words`, `imports`,
-`word_progress`, `phone_mastery` — are still to come, and the drill still does not call the store.
+([[lat.md/architecture/store]]). The dictionary's own tables are built too: `words`,
+`word_variants`, `phonemes`, `word_phones`, `word_attempts`, `word_progress`, `phone_mastery`,
+`word_schedule`, `imports` and `import_entries`, with the practice queue's six collections as
+queries over them. The drill calls the store too: after a recording is measured, the attempt is
+written and linked to the word it was about
+([[lat.md/architecture/store]] → *The drill is what fills the corpus*).
 
 ## Layer 6 — content packages
 
@@ -202,15 +207,28 @@ An importer turns a foreign dictionary into the platform's internal representati
 | Field | Meaning |
 | --- | --- |
 | `id`, `formats` | identity and the file shapes it accepts |
-| `languages` | which packs' representations it can normalise into |
-| `detect(convention)` | the conventions it recognises: IPA, a written reading, a language-specific conversion |
+| the language it is made for | which pack's representation it normalises into — an importer is made for one language, because a Yomitan dictionary names no language per entry |
+| `detect(entry)` | the convention an entry is written in: IPA, a written reading, a language-specific conversion |
 | `parse(entry)` | the foreign entry, normalised |
-| `ambiguity` | what it does when a conversion is not one-to-one |
+| `resolve(entry)` | the canonical entry, or the alternatives when the mapping is not one-to-one |
 
 The normalisation rule is the one that matters: **an imported dictionary does not dictate the
 internal data model.** The importer maps into the platform's representation and no further. When a
 dictionary has no IPA but has a written reading, the importer converts it and, where the conversion
 is ambiguous, surfaces the alternatives for the learner to confirm rather than choosing silently.
+
+**The reading is written with the phones the inventory owns.** A diphthong is one phone in the pack's
+inventory (`eɪ`, `aɪ`, `oʊ`) and one symbol in the engine's own reading of the word — `lˈaɪt` for
+"light" — so that is what an imported word carries. The planner expands a diphthong into the two
+halves it is spoken in, and those halves are not inventory phones; the corpus's own writer drops a
+phone it cannot name, so an expanded reading would store the word with holes in it. The drill's own
+attempts read the same way, so an imported word and a practised one hold the same phones.
+
+**The CSV's only required column is `word`.** `ipa` or `phonetic`, `reading`, `accent`, `language`
+and `syllables` are all optional, because a real dictionary carries some columns and not others: an
+English CSV has no `reading` column and a Japanese one has no `ipa` column. A header without `word`
+is an error that names the column, and a row with the wrong number of fields is an error that names
+the row.
 
 ## The contract changes
 

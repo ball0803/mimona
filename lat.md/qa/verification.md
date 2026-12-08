@@ -31,10 +31,10 @@ The checks that prove the environment, the pinned build and the target contract.
 | **the mic works on Android** | record 5 s on a real device | non-silent PCM; the permission dialog appears and grants |
 | the manifest asks for the mic | `aapt2 dump badging` on the built APK | `android.permission.RECORD_AUDIO` is declared |
 | the app is trimmed | list the vendored frontend | only the drill surface remains ([[lat.md/architecture/drill-surface]]) |
-| **the voice never dies while the slider is held** | `npm test`, against the dumped holds | every moment of every fixture word has a carrier sounding — no silence, and no step in the level ([[lat.md/specs/target-spec]]) |
+| **the voice never dies while the slider is held** | `bun test tests/scrub.test.ts`, against the engine's own holds | every moment of every test word has a carrier sounding — no silence, and no step in the level ([[lat.md/specs/target-spec]]) |
 | **a stop's release is heard once per arrival** | drag the slider over a stop and back | the release sounds on arriving, not again while the hand stays, and again on a deliberate return |
-| **the emphasis is the engine's own, not a guess** | `bun test tests/emphasis.test.ts`, against the dumped trajectories | every phone's loudness comes from the frames the engine rendered, and no phone's number is invented |
-| **a stop's closure is silent and a vowel is not** | the same test, over all eight fixture words | the loudest phone in every word is a vowel, and a stop's level stays under half the loudest vowel's |
+| **the emphasis is the engine's own, not a guess** | `bun test tests/emphasis.test.ts`, against the engine's own trajectories | every phone's loudness comes from the frames the engine rendered, and no phone's number is invented |
+| **a stop's closure is silent and a vowel is not** | the same test, over all eight test words | the loudest phone in every word is a vowel, and a stop's level stays under half the loudest vowel's |
 | **the plan's stress agrees with the measured level** | the same test | the phone the plan marks as stressed is the loudest phone in the word |
 | **the ribbon is one line and one control** | open the target screen and drag the strip | one line carries the emphasis, the phone boundaries are dashed, the phone under the hand is named below the strip, the strip scrubs, and the arrow keys walk the phone boundaries |
 | **the attempt survives a restart** | `cargo test` in `src-tauri`, the store's own tests | a new store over the same folder reads the attempt back, with its scorecard and its recording ([[lat.md/architecture/store]]) |
@@ -95,7 +95,7 @@ Only the fricatives carry a calibrated constriction area, so the coaching text n
 for /θ/ and /ð/ and does not invent one for the stops and approximants
 ([[lat.md/specs/target-spec]]).
 
-## The browser mock
+## The browser preview
 
 How the drill is looked at, and looked at honestly, in a browser.
 
@@ -103,22 +103,83 @@ The frontend is verified in a browser, because the DOM is inspectable there — 
 Tauri app, and in a plain browser there is no IPC bridge. Without one the drill cannot load a
 catalogue, plan a word or draw a vocal tract, so there is nothing to look at.
 
-So the Rust core dumps its own answers and a dev-only bridge replays them:
+So the browser runs **the drill's own core**, compiled to WebAssembly, and it runs it in **Web
+Workers**:
 
 | Step | What it does |
 | --- | --- |
-| `npm run fixtures` | a Rust test dumps the catalogue, the planned target for each curriculum item, the target's audio, and the geometry for the target's articulation, into `fixtures/` |
-| the dev server | serves `fixtures/` at `/fixtures/*` — outside `public/`, so it never reaches the shipped bundle |
-| `src/dev/mockIpc.ts` | installs `window.__TAURI_INTERNALS__` **only when there is no real bridge**, and answers the commands from those fixtures |
+| `npm run build:wasm` | compiles `crates/drill-core` to `wasm32-unknown-unknown` as `crates/target/wasm32-unknown-unknown/release/drill_wasm.wasm` |
+| the dev server | serves that engine at `/drill.wasm`, with the CMU dictionary at `/cmudict.txt.gz`; it also **rebuilds the engine when the Rust core changes** and reloads the page, so the engine the browser runs is never older than the code that asks it questions |
+| `src/dev/wasmWorker.ts` | the engine in a worker: it loads `/drill.wasm`, fetches and inflates `/cmudict.txt.gz` itself, installs the dictionary, and answers requests over the raw C ABI — `drill_alloc`, `drill_call`, `drill_result_ptr` — with JSON requests and JSON answers |
+| `src/dev/wasmEngine.ts` | the page's side of that boundary: it keeps a pool of six workers and routes requests over them |
+| `src/dev/bridge.ts` | installs `window.__TAURI_INTERNALS__` **only when there is no real bridge**, and only in a development build (`import.meta.env.DEV`), so the packaged app keeps its Tauri engine and carries no WASM |
 
-The fixtures come from the same functions the Tauri commands call, so a fixture cannot drift
-from the command it stands in for. Every number on the screen in the browser is the engine's own
-— the real catalogue, the real plan, the real geometry, the real audio — which is what makes the
-browser a place to *judge* the drill rather than only to check that it mounts.
+**A stale engine cannot hide behind a misleading error.** The engine is a build artefact, and a
+build artefact does not change when its source does: a Rust edit that adds a command leaves the
+browser holding an engine that has never heard of it, and the refusal — `unknown command
+"measure_attempt"` — reads like a bug in the drill rather than a binary that is out of date. Two
+things stop that. The dev server watches the Rust sources and the manifests that change what the
+engine is built from, rebuilds the engine when they change, and reloads the page to carry the new
+one over — the reload is required, because the worker fetches the module once and keeps it. And an
+engine that refuses a command the drill legitimately asks for is reported as what it is: an
+engine older than the code, with the rebuild named.
 
-What the mock does not do: compute geometry for an articulation that was not dumped. It serves the
-nearest one it has, so the tract view of a phone outside the curriculum's focus is approximate in
-the browser and exact in the app.
+**The engine is not on the page's thread.** A render is slow — a held phone is about a second of
+voice through a simulated airway — and the browser's JavaScript thread is also the thread that
+draws the drill, so a render there is a frozen page. The app has never had this problem: the
+Tauri crate renders in Rust, on the thread that answers the IPC message, and the webview's own
+thread never waits for it. The worker is how the browser gets that same shape. The pool of six
+exists because a body's change is several renders at once — the word's track, and one held phone
+per phone — and a pool makes the wait the slowest render rather than the sum.
+
+The airway models are the one piece of state that cannot move between engines: a model is created
+in one engine and its id is meaningless in another, so the frame, areas and transfer commands for
+a model go back to the engine that made it. Everything else is a pure function of its arguments,
+and any engine can answer it.
+
+Every number on the screen in the browser is the engine's own — the real catalogue, the real plan,
+the real geometry, the real audio — because it is the same crate the app calls
+([[lat.md/adr/0008-browser-preview-runs-the-drills-own-core]]). The preview is not a stand-in for
+the engine; it is the engine, in a different host.
+
+**The drill shows the new body before the voice for it is rendered.** Planning a word is
+arithmetic and costs nothing next to rendering it, so the store asks for the plan first, adopts
+it — the phone timeline, the focus phone's articulation, the formant targets, the mouth's resting
+shape — and only then renders the track. The body change is visible at once; the voice follows the
+render. The drill also stops blanking itself when a target is already on screen, because a body
+change is a re-render, not a new target.
+
+Two boundaries the preview does not share with the app, both stated so no gate claims them:
+
+- **No clock.** `wasm32-unknown-unknown` has no time source and the standard library's clock
+  panics there, so a run recorded in the preview carries an empty timestamp.
+- **The dictionary crosses as text.** The core takes the CMU dictionary as an argument and the
+  adapter's boundary is JSON, so the browser inflates the gzip and hands over ~3.3 MB of plain
+  text. The worker does the inflating now, so the page's thread never carries it.
+
+### What the preview is checked for
+
+The numbers below were measured in the browser preview on this machine, and they are the checks
+that keep the preview honest about being the real engine.
+
+| Check | How | Passes when |
+| --- | --- | --- |
+| the page does not freeze | measure the gap between two animation frames during a render | the worst gap is 23–97 ms — a render on the page's own thread froze the page for about 950 ms |
+| the visible target changes at once | release the body slider and watch the formant readout, the phone timeline and the mouth's resting shape | they change 26 ms after the hand lets go |
+| the audio follows the render | time the word's audio and the animated mouth frames against the release | they arrive about 620 ms later, because that is the render |
+| the held phones come at once | change a body and time the five held phones | they render in parallel in about 1.4 s, against about 5.5 s one after another |
+
+**The drill is not instant, and it will not become instant.** The engine renders in WebAssembly
+at roughly 1.3 times real time; natively it is about 2.6 times real time, so a word of about
+0.85 s of audio costs about 0.62 s in the browser and about 0.32 s natively. The drill renders
+**offline** because the ribbon's emphasis is measured off the rendered frames and the scrubber
+needs the whole word's audio and each phone held open. Chimera's own browser app does not pay
+that cost, because it renders in real time inside an AudioWorklet. The workers took away the
+freeze; the render's cost is still there, and the graph should not pretend otherwise.
+
+The frontend's pure logic is tested against this engine rather than against a snapshot of one:
+`tests/scrub.test.ts` and `tests/emphasis.test.ts` ask the WASM engine for the plan, the holds
+and the trajectories they reason about ([[lat.md/adr/0008-browser-preview-runs-the-drills-own-core]]).
 
 ### The layout check
 
@@ -129,7 +190,10 @@ numbers below are what the check found at the time it ran.
 | --- | --- | --- |
 | nothing overflows | measure every element in the drill against the viewport, at 1440×900 and 390×844 | no element crosses the viewport, and the page does not scroll sideways — `scrollWidth` equals the viewport width at both sizes |
 | the text is readable | read every text node's computed font size and opacity | no text under 11 px and nothing dimmed by opacity — 0 findings at both sizes |
-| the touchables come first | read the phone layout's order | the record panel and the target screen come before the scorecard and the measurement |
+| the touchables come first | read the phone layout's order | the record panel and the target screen come before the attempt, the scorecard and the measurement |
+| the attempt panel is not crushed | measure the attempt panel against the panels above it | the panel is as tall as its own content — the IPA rows, the waveform, the phone table and the foot notes all fit inside it, and no panel overlaps another |
+| the drill grows rather than squeezes | measure the drill's height against the viewport | the drill is taller than the viewport and the page scrolls — the panels keep their own heights instead of being squeezed into the viewport, because a squeezed panel is one the learner cannot read |
+| the IPA rows line up | read the two rows' cells and their columns | one column per phone of the plan, the same columns in both rows, and a sound the learner added in the column it fell before |
 | the slider's flag is on the thumb | read the flag's centre and the thumb's travel, at both ends of the slider | they are the same pixel — the flag's centre was the thumb's centre to 0.00 px at 0 %, 25 %, 50 % and 100 %, and the flag stayed inside the viewport throughout |
 | the sound follows the hand | drive the slider with a real pointer, and read the Web Audio calls the app makes | one source per move, `loop` on, `loopStart` and `loopEnd` around the hand's place, and `playbackRate` 1 — the browser never resamples |
 | the word plays on when the hand lets go | release the slider and read the source that follows | a source with `loop` off at the hand's place, and the playhead running to the end of the word |
@@ -161,6 +225,22 @@ Run by hand, on Linux and on a real Android device:
 6. Deliberately mispronounce the focus phone; confirm the correctness score falls and the
    instruction changes.
 7. Confirm the attempt appears in history and survives an app restart.
+
+## Re-deriving the curriculum's numbers
+
+Every corpus figure in [[lat.md/product/curriculum]] and [[lat.md/product/learning-path]] is
+computed from the vendored TSP alignments, not transcribed from a paper. Two scripts re-derive
+them, and they are the check that the graph's numbers are still true.
+
+| Check | How | Passes when |
+| --- | --- | --- |
+| the corpus figures hold | `python3 scripts/curriculum/corpus_analysis.py` | the phone coverage matrix, the phone references and the risk lexicon match the figures in the curriculum |
+| the v1 word set holds | `python3 scripts/curriculum/corpus_analysis.py pairs` | every word in §7.3 still has a cell of at least 3 tokens from 3 speakers, and every contrast in §7.4 still has a usable reference on both sides |
+| the spelling figures hold | `python3 scripts/curriculum/spelling_analysis.py table` and `... sample` | the curated table and the 152-slot sample match the figures in [[lat.md/product/spelling-strand]] |
+| the alignments are the source | `vendor/chimera-vocal-synth/tools/tsp/alignment.tsv.gz` | 45,510 rows — 10,956 word segments and 34,554 phone segments, 1,374 recordings, 1,883 word types |
+
+Re-derive them rather than trusting the documents — the norms are re-derived whenever the scoring
+formula changes ([[lat.md/adr/0004-tsp-as-reference-corpus]]).
 
 ## Later gates
 

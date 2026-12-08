@@ -14,12 +14,10 @@
  *   d) THE CURVE COVERS THE SPAN AND NOTHING ELSE — it is sampled between the word's own first and
  *      last phone, and it interpolates between frames rather than inventing peaks.
  *
- * The fixtures are dumped from the real Rust core, so they are ground truth rather than mocks.
+ * The ground truth is the real Rust core itself — the tests ask the engine, compiled to WebAssembly,
+ * for the same data the old dump held, so it is ground truth rather than mocks.
  */
-import { describe, expect, test } from "bun:test";
-import { readFileSync } from "node:fs";
-import { dirname, join } from "node:path";
-import { fileURLToPath } from "node:url";
+import { describe, expect, test as bunTest } from "bun:test";
 
 import {
   emphasise,
@@ -29,30 +27,37 @@ import {
 } from "../vendor/chimera-vocal-synth/src/ui/emphasis.ts";
 import type { TargetSpec, TrackFrame } from "../vendor/chimera-vocal-synth/src/ui/contract.ts";
 
-/** The project's root: the fixtures live under it. */
-const ROOT = dirname(dirname(fileURLToPath(import.meta.url)));
+import { track, TEST_TIMEOUT_MS } from "./engine.ts";
+
+/**
+ * `test`, with the timeout the engine's renders need.
+ *
+ * THE ENGINE IS SLOW: these tests ask it for a real trajectory per word, and a trajectory is a
+ * word of voice through a simulated airway. Bun's five-second default is shorter than the work.
+ */
+function test(name: string, fn: () => void | Promise<void>): void {
+  bunTest(name, fn, TEST_TIMEOUT_MS);
+}
 
 /** The words the drill ships with. */
 const WORDS = ["about", "bad", "man", "right", "road", "ship", "then", "think"];
 
-function readJson<T>(path: string): T {
-  return JSON.parse(readFileSync(path, "utf8")) as T;
-}
-
-/** One dumped trajectory: the plan and the frames the engine rendered. */
+/** One trajectory: the plan and the frames the engine rendered. */
 interface Trajectory {
   spec: TargetSpec;
   frames: TrackFrame[];
 }
 
-function trajectory(word: string): Trajectory {
-  return readJson<Trajectory>(join(ROOT, "fixtures", "trajectory", `${word}.json`));
+/** A word's trajectory: the plan and the frames the engine rendered. */
+async function trajectory(word: string): Promise<Trajectory> {
+  const { spec, frames } = await track(word);
+  return { spec, frames };
 }
 
 describe("the emphasis of the word", () => {
-  test("every word's phones are measured from the frames the engine rendered", () => {
+  test("every word's phones are measured from the frames the engine rendered", async () => {
     for (const word of WORDS) {
-      const { spec, frames } = trajectory(word);
+      const { spec, frames } = await trajectory(word);
       const phones = emphasise(spec, frames);
       expect(phones.length).toBe(spec.phonemes.length);
       for (const p of phones) {
@@ -69,12 +74,12 @@ describe("the emphasis of the word", () => {
     }
   });
 
-  test("a stop is quieter than a vowel: its closure is silence", () => {
+  test("a stop is quieter than a vowel: its closure is silence", async () => {
     // A stop's span is mostly closure. The peak it reaches is the release burst at its edge — a
     // real sound — but even that stays well under the loudest vowel.
     const STOP_MAX_OF_LOUDEST_VOWEL = 0.5;
     for (const word of WORDS) {
-      const { spec, frames } = trajectory(word);
+      const { spec, frames } = await trajectory(word);
       const phones = emphasise(spec, frames);
       const loudestVowel = phones
         .filter((p) => p.kind === "vowel")
@@ -87,18 +92,18 @@ describe("the emphasis of the word", () => {
     }
   });
 
-  test("the loudest phone in the word is a vowel", () => {
+  test("the loudest phone in the word is a vowel", async () => {
     for (const word of WORDS) {
-      const { spec, frames } = trajectory(word);
+      const { spec, frames } = await trajectory(word);
       const phones = emphasise(spec, frames);
       const loudest = phones.reduce((a, b) => (b.peakLevel > a.peakLevel ? b : a));
       expect(loudest.kind).toBe("vowel");
     }
   });
 
-  test("the stressed vowel is the loudest phone in the word", () => {
+  test("the stressed vowel is the loudest phone in the word", async () => {
     for (const word of WORDS) {
-      const { spec, frames } = trajectory(word);
+      const { spec, frames } = await trajectory(word);
       const phones = emphasise(spec, frames);
       const stressed = phones.filter((p) => p.stress === 1);
       if (!stressed.length) continue;
@@ -107,9 +112,9 @@ describe("the emphasis of the word", () => {
     }
   });
 
-  test("an unstressed vowel is quieter than the stressed one", () => {
+  test("an unstressed vowel is quieter than the stressed one", async () => {
     // "about" is the clearest case: a weak schwa, then a full stressed vowel.
-    const { spec, frames } = trajectory("about");
+    const { spec, frames } = await trajectory("about");
     const phones = emphasise(spec, frames);
     const weak = phones.find((p) => p.stress === 0)!;
     const strong = phones.find((p) => p.stress === 1)!;
@@ -118,8 +123,8 @@ describe("the emphasis of the word", () => {
     expect(strong.peakLevel).toBeGreaterThan(weak.peakLevel);
   });
 
-  test("the emphasis peaks inside the word, where the stressed syllable is", () => {
-    const { spec, frames } = trajectory("about");
+  test("the emphasis peaks inside the word, where the stressed syllable is", async () => {
+    const { spec, frames } = await trajectory("about");
     const curve = emphasisCurve(frames, spec.phonemes[0]!.t0, spec.phonemes.at(-1)!.t1);
     const levels = curve.map((s) => s.level);
     const peakAt = levels.indexOf(Math.max(...levels));
@@ -128,8 +133,8 @@ describe("the emphasis of the word", () => {
     expect(peakAt).toBeLessThan(levels.length - 1);
   });
 
-  test("the curve covers the span it was asked for and nothing else", () => {
-    const { spec, frames } = trajectory("about");
+  test("the curve covers the span it was asked for and nothing else", async () => {
+    const { spec, frames } = await trajectory("about");
     const t0 = spec.phonemes[0]!.t0;
     const t1 = spec.phonemes.at(-1)!.t1;
     const curve = emphasisCurve(frames, t0, t1, 32);
@@ -142,8 +147,8 @@ describe("the emphasis of the word", () => {
     }
   });
 
-  test("with no trajectory the phones keep the plan's facts and claim no level", () => {
-    const { spec } = trajectory("about");
+  test("with no trajectory the phones keep the plan's facts and claim no level", async () => {
+    const { spec } = await trajectory("about");
     const phones = emphasise(spec, null);
     expect(phones.length).toBe(spec.phonemes.length);
     for (const p of phones) {
@@ -153,8 +158,8 @@ describe("the emphasis of the word", () => {
     }
   });
 
-  test("the scales are floors, so a quiet word is not stretched into looking loud", () => {
-    const { spec, frames } = trajectory("about");
+  test("the scales are floors, so a quiet word is not stretched into looking loud", async () => {
+    const { spec, frames } = await trajectory("about");
     const phones = emphasise(spec, frames);
     expect(emphasisScale(phones)).toBeGreaterThan(0.02);
     expect(emphasisScale(phones)).toBeCloseTo(

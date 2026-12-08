@@ -51,6 +51,16 @@ let playing = false;
 /** Whether the playhead is pinned: the learner is scrubbing, so the head stays under the hand. */
 let scrubbing = false;
 
+/**
+ * How a moment of the transport maps onto the track's own time.
+ *
+ * WHY: while the learner's own clip plays, the transport's time is the LEARNER's time, and the
+ * track the mouth draws is the TARGET's. The map is what joins them: it takes the learner's time
+ * and gives back the target's time at the same moment. With no map the transport's time is the
+ * track's time, which is the truth when the target itself is playing.
+ */
+let timeMap: ((t: number) => number) | null = null;
+
 /** What to call when the audio ends. */
 let onEnd: (() => void) | null = null;
 
@@ -194,6 +204,24 @@ export function playhead(): number {
   const elapsed = context.currentTime - startedAt;
   const t = offset + elapsed;
   return t > duration ? duration : t;
+}
+
+/**
+ * Set how a moment of the transport maps onto the track's own time, or clear the map.
+ *
+ * The map is what joins the learner's own playback to the target's track: while the learner hears
+ * their voice back, the transport's time is the learner's time, and the mouth has to be shown the
+ * target's articulation at the matching moment. With no map the transport's time is the track's
+ * time, which is the truth when the target itself is playing.
+ */
+export function setTimeMap(fn: ((t: number) => number) | null): void {
+  timeMap = fn;
+}
+
+/** The playhead, as the track's own time: the playhead itself when there is no map. */
+export function trackTime(): number {
+  const t = playhead();
+  return timeMap ? timeMap(t) : t;
 }
 
 /** The track's samples, copied into an audio buffer once and kept. */
@@ -554,15 +582,55 @@ export function currentVolume(): number {
  *
  * The clip is the learner's voice, kept in the browser: it is decoded and played through the same
  * gain the target's audio goes through, so the volume the learner set is the volume they hear.
+ *
+ * IT PLAYS THROUGH THE TRANSPORT, NOT BESIDE IT: the bookkeeping is the same as the target's own
+ * playback — the playhead moves, the length is the clip's length, and the mouth reads the playhead
+ * — so the learner hears their own voice and sees the target's articulation at the same time.
  */
-export async function playClip(clip: Blob): Promise<void> {
+export async function playClip(clip: Blob, opts: { from?: number } = {}): Promise<void> {
   const ctx = audio();
   if (ctx.state === "suspended") await ctx.resume();
-  const buffer = await ctx.decodeAudioData(await clip.arrayBuffer());
+  silence();
+
+  // A CLIP THAT CANNOT BE DECODED IS SAID SO IN PLAIN WORDS: the browser's own message for it
+  // talks about a buffer and a codec, which tells a learner nothing about their own voice.
+  let buffer: AudioBuffer;
+  try {
+    buffer = await ctx.decodeAudioData(await clip.arrayBuffer());
+  } catch {
+    throw new Error("the capture could not be played back");
+  }
+
   const src = ctx.createBufferSource();
   src.buffer = buffer;
   const g = ctx.createGain();
   g.gain.value = volume;
   src.connect(g).connect(masterGain(ctx));
-  src.start();
+
+  duration = buffer.duration;
+  const from = Math.max(0, Math.min(duration, opts.from ?? 0));
+
+  src.onended = () => {
+    if (source !== src) return;
+    source = null;
+    env = null;
+    playing = false;
+    scrubbing = false;
+    offset = 0;
+    if (raf) {
+      cancelAnimationFrame(raf);
+      raf = 0;
+    }
+    onEnd?.();
+    announce();
+  };
+
+  src.start(0, from);
+  source = src;
+  env = g;
+  startedAt = ctx.currentTime;
+  offset = from;
+  playing = true;
+  scrubbing = false;
+  if (!raf) raf = requestAnimationFrame(tick);
 }

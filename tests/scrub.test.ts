@@ -14,12 +14,10 @@
  *      the release tail and the crossfaded head would both come back as digital silence.
  *
  * THE SCRUBBER IS PURE, SO IT CAN BE CHECKED WITHOUT A SOUND: no Web Audio, no browser, no React.
- * The fixtures are dumped from the real Rust core, so they are ground truth rather than mocks.
+ * The ground truth is the real Rust core itself — the tests ask the engine, compiled to WebAssembly,
+ * for the same data the old dump held, so it is ground truth rather than mocks.
  */
 import { describe, expect, test } from "bun:test";
-import { readFileSync } from "node:fs";
-import { dirname, join } from "node:path";
-import { fileURLToPath } from "node:url";
 
 import { BlendSlots, type BlendSlot } from "../vendor/chimera-vocal-synth/src/ui/blendSlots.ts";
 import {
@@ -33,34 +31,10 @@ import {
 } from "../vendor/chimera-vocal-synth/src/ui/scrub.ts";
 import type { SustainedPhone, TargetSpec } from "../vendor/chimera-vocal-synth/src/ui/contract.ts";
 
-/** The project's root: the fixtures live under it. */
-const ROOT = dirname(dirname(fileURLToPath(import.meta.url)));
+import { holds as holdsOf, track, TEST_TIMEOUT_MS } from "./engine.ts";
 
 /** The words the drill ships with. */
 const WORDS = ["about", "bad", "man", "right", "road", "ship", "then", "think"];
-
-/** One hold's descriptor, as the core dumps it. */
-interface HoldDescriptor {
-  ipa: string;
-  kind: string;
-  f0: number;
-  durationS: number;
-  entryS: number;
-  loopStartS: number;
-  loopEndS: number;
-  sampleRate: number;
-  file: string;
-}
-
-function readJson<T>(path: string): T {
-  return JSON.parse(readFileSync(path, "utf8")) as T;
-}
-
-/** Raw float32 little-endian mono PCM, as the app's own mock reads it. */
-function readPcm(file: string): number[] {
-  const buf = readFileSync(join(ROOT, "fixtures/audio", file));
-  return Array.from(new Float32Array(buf.buffer, buf.byteOffset, buf.byteLength / 4));
-}
 
 /** The loudest sample in a stretch of audio. */
 function peak(samples: number[]): number {
@@ -90,43 +64,38 @@ function assertNeverSilent(word: string, rms: number, at: number): void {
  * announced here: `npm test` shows which property was checked, and then the pass count. The name
  * is announced only once the test has passed, so a ✓ is never printed over a failure.
  */
-function testNamed(name: string, fn: () => void): void {
-  test(name, () => {
-    fn();
-    console.log(`  ✓ ${name}`);
-  });
+function testNamed(name: string, fn: () => void | Promise<void>): void {
+  test(
+    name,
+    async () => {
+      await fn();
+      console.log(`  ✓ ${name}`);
+    },
+    TEST_TIMEOUT_MS,
+  );
 }
 /** One word: its plan, its holds, and the scrub plan built from them. */
-function loadWord(word: string): {
+async function loadWord(word: string): Promise<{
   spec: TargetSpec;
   holds: Map<number, SustainedPhone>;
   plan: ScrubPlan;
-} {
-  const { spec } = readJson<{ spec: TargetSpec }>(
-    join(ROOT, "fixtures/trajectory", `${word}.json`),
-  );
-  const descriptors = readJson<HoldDescriptor[]>(
-    join(ROOT, "fixtures/trajectory", `${word}.sustain.json`),
-  );
-  const holds = new Map<number, SustainedPhone>();
-  descriptors.forEach((descriptor, index) => {
-    holds.set(index, { ...descriptor, samples: readPcm(descriptor.file) });
-  });
+}> {
+  const { spec } = await track(word);
+  const holds = await holdsOf(word);
   return { spec, holds, plan: buildScrubPlan(spec, holds) };
 }
 
-/** The holds of one word, in the order the core dumped them. */
-function holdDescriptors(word: string): HoldDescriptor[] {
-  return readJson<HoldDescriptor[]>(
-    join(ROOT, "fixtures/trajectory", `${word}.sustain.json`),
-  );
-}
+/**
+ * "about" is the word the two closed describes below are about, so the engine is asked for it once,
+ * up front — the describes read its plan and its holds as they are registered.
+ */
+const ABOUT = await loadWord("about");
 
 describe("the scrubber", () => {
   describe("THE VOICE NEVER DIES: the carrier mix is never silent anywhere in the word", () => {
     for (const word of WORDS) {
-      testNamed(`${word}: the quietest moment of the whole word is still audible`, () => {
-        const { spec, plan } = loadWord(word);
+      testNamed(`${word}: the quietest moment of the whole word is still audible`, async () => {
+        const { spec, plan } = await loadWord(word);
         const span = audibleSpan(spec);
 
         let quietest = Infinity;
@@ -147,9 +116,9 @@ describe("the scrubber", () => {
       });
     }
 
-    testNamed("a stop owns no carrier: its own steady part is a closure, which is silence", () => {
+    testNamed("a stop owns no carrier: its own steady part is a closure, which is silence", async () => {
       for (const word of WORDS) {
-        const { holds, plan } = loadWord(word);
+        const { holds, plan } = await loadWord(word);
         for (const closure of plan.closures) {
           const hold = holds.get(closure.index)!;
           expect(steadyRms(hold)).toBeLessThan(CLOSURE_RMS);
@@ -165,7 +134,7 @@ describe("the scrubber", () => {
   });
 
   describe("A STOP'S RELEASE IS AN EVENT, NOT A LOOP: entering a closure reports it once", () => {
-    const { plan } = loadWord("about");
+    const { plan } = ABOUT;
     // "about" starts /ə b a ʊ t/: the /b/ is the first closure.
     const closure = plan.closures.find((c) => c.index === 1)!;
 
@@ -261,18 +230,18 @@ describe("the scrubber", () => {
      * The client's own trim, from `src/ui/transport.ts` — it needs a Web Audio context to run, so
      * it is replicated here rather than imported.
      */
-    function trim(descriptor: HoldDescriptor): {
+    function trim(hold: SustainedPhone): {
       start: number;
       end: number;
       /** the end the client would use if it did not round: a fractional sample index. */
       unrounded: number | null;
     } {
-      const sr = descriptor.sampleRate;
-      const start = Math.round(descriptor.loopStartS * sr);
-      let end = Math.round(descriptor.loopEndS * sr);
+      const sr = hold.sampleRate;
+      const start = Math.round(hold.loopStartS * sr);
+      let end = Math.round(hold.loopEndS * sr);
       let unrounded: number | null = null;
-      if (descriptor.f0 > 0) {
-        const period = sr / descriptor.f0;
+      if (hold.f0 > 0) {
+        const period = sr / hold.f0;
         const whole = Math.floor((end - start) / period);
         if (whole >= 2) {
           unrounded = start + whole * period;
@@ -283,11 +252,8 @@ describe("the scrubber", () => {
     }
 
     const word = "about";
-    const descriptors = holdDescriptors(word);
-    const holds = new Map<number, SustainedPhone>();
-    descriptors.forEach((descriptor, index) => {
-      holds.set(index, { ...descriptor, samples: readPcm(descriptor.file) });
-    });
+    const holds = ABOUT.holds;
+    const descriptors = [...holds.values()];
 
     testNamed(`${word}: every hold's loop region ends on an exact sample index`, () => {
       for (const [index, descriptor] of descriptors.entries()) {

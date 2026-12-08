@@ -16,7 +16,7 @@ The JSON shape of a target: audio, phoneme timings, and the model's parameters f
 {
   "version": 1,
   "word": "buttercup",
-  "body": "female",
+  "body": { "female": 1, "child": 0 },
   "focus": "ə",
   "audio": {
     "sample_rate": 48000,
@@ -74,6 +74,7 @@ Every field comes from one upstream source, so nothing is hand-computed.
 | `phonemes[].targets.formantsHz` | F1, F2, F3 | `vowel_table().formants` |
 | `phonemes[].durationTargetS` | target duration | `PhonemeDef.dur` |
 | `samples` | the rendered buffer | `HumanVoice` + `schedule(plan.gestures)` |
+| `body` | the body's mix | `BodyMix` (female and child shares) |
 
 Field names are **camelCase** on the wire: the Rust types serialise with
 `#[serde(rename_all = "camelCase")]`, and the JSON Schema at
@@ -82,6 +83,25 @@ Field names are **camelCase** on the wire: the Rust types serialise with
 The plan's segments are the source of the IPA, and the planner **expands** some symbols before
 rendering — `ɚ` becomes `ɝ`, the r-coloured vowel the model actually renders. The IPA the
 learner sees must therefore come from the plan, never from the lexicon's G2P string.
+
+## The body
+
+`body` is the body the target was rendered with, carried as the engine's own **mix**: the female
+share and the child share, each between 0 and 1.
+
+The three calibrated bodies are its corners — `{0, 0}` is the adult male, `{1, 0}` the adult
+female, `{0, 1}` the child — and the engine blends them continuously, so the drill does too
+([[lat.md/architecture/drill-surface]]).
+
+A body is a body, not a name, because every part of the target follows from it: the anatomy the
+mouth is drawn on (`BodyMix::body()`), the pitch the voice is rendered at (the presets' pitches
+blended geometrically, because a pitch blends geometrically), and the vowel's own articulation
+and formants (`vowel_artic` and the vowel table, blended by the body's weights). A target that
+names a body instead of carrying it could only ever be one of three.
+
+The IPC commands take the same mix, and they also accept the three preset names, so a caller that
+knows only "female" still works. An unknown name is an error, not a silent fall back to the male
+body.
 
 ## Articulator keys
 

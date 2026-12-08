@@ -39,6 +39,8 @@
   --pink: #ff73cf;
   --white: #eef6f8;
   --amber: #ffb340;
+  /* a sound that was not made: yellow, so it is not confused with the amber of the sound itself */
+  --yellow: #ffe14d;
   --glow-blue: 0 0 1.5px rgba(79, 182, 242, 0.9), 0 0 6px rgba(79, 182, 242, 0.4);
   /* text inks (docs/ui-redesign.md → Type): --blue-dim, --blue-mid and --frame are for lines,
      never text. --ink is values, titles and the active state; --label is names and ticks;

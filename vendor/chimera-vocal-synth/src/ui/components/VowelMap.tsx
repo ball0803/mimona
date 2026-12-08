@@ -25,7 +25,7 @@ export function VowelMap() {
     if (!m) return;
     const st = useStore.getState();
     const range = () => {
-      const b: BodyMix = st.bodyMix;
+      const b: BodyMix = st.body;
       const at = (male: number, female: number, child: number) => blendLog(b, { male, female, child });
       return { f1: [at(230, 280, 300), at(950, 1150, 1250)], f2: [at(700, 800, 900), at(2700, 3200, 3500)] };
     };

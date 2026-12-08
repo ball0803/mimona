@@ -6,8 +6,14 @@ The contract for turning a recorded attempt into a scorecard: five sub-scores, e
 
 ## Version
 
-`version: 1`. The service rejects an unknown version rather than guessing
+`version: 2`. The service rejects an unknown version rather than guessing
 ([[lat.md/specs/specs]]).
+
+Version 2 adds three fields — `confidence`, `limitations` and `intelligibility` — and changes
+nothing else. The five sub-scores, their measurements, their references and the totals are the
+same as they were in version 1. A version-1 scorecard still reads, because the two new required
+fields default; it is simply a scorecard that says nothing about how much the provider trusts
+its own answer.
 
 ## The scorecard
 
@@ -15,9 +21,12 @@ The JSON shape of a scorecard: one entry per phone, each with its measurements a
 
 ```json
 {
-  "version": 1,
+  "version": 2,
   "attempt_id": "att_01H...",
   "target": { "word": "buttercup", "focus": "ə", "version": 1 },
+  "confidence": 0.72,
+  "limitations": ["no native-speaker reference for /ɹ/ yet"],
+  "intelligibility": { "understood": true, "source": "wer" },
   "phones": [
     {
       "ipa": "ə",
@@ -73,6 +82,38 @@ core's camelCase. The app mirrors it verbatim rather than renaming it on the way
 contract in `vendor/chimera-vocal-synth/src/ui/contract.ts` and this document can be compared
 line by line.
 
+## What the scorecard says about itself
+
+Three fields at the scorecard level, because they are about the answer as a whole and not about
+one sound: how much the provider trusts itself, what it could not judge, and whether the attempt
+was understood at all ([[lat.md/architecture/platform-target]] → *The scorecard contract*).
+
+| Field | What it is | What it is not |
+| --- | --- | --- |
+| `confidence` | how much the provider trusts its own answer, in `0.0..=1.0` | the correctness of the pronunciation |
+| `limitations` | what this attempt could not be judged on, in words | a list of empty placeholders |
+| `intelligibility` | whether the attempt was understood at all | a pronunciation score |
+
+**The confidence is the provider's trust, not the learner's score.** It is never folded into
+`totals.overall` and it never stands in for a reference distribution: a score that says "72 %"
+and a score that says "I am 72 % sure" are different sentences, and only the first one is a
+measurement against a reference.
+
+**The limitations are the account of what could not be judged.** Every entry is a statement in
+words — "no native-speaker reference for /ɹ/ yet" — never a number and never an empty string.
+The shape tolerates an empty list, and a version-1 scorecard carries one, but a **version-2
+scorecard must report them**: `validate` refuses a scorecard that names no limitation, because a
+score with no account of what it could not judge is a bare number.
+
+**The intelligibility is a flag, not a score.** It answers one question — *was it understood?* —
+and it is an object, `{"understood": bool, "source": "wer"}`, not a number between 0 and 1: a
+number there could be read as a pronunciation percentage, and the whole point of keeping it
+separate is that it cannot be. Word error rate is a corpus-level metric; here it is a coarse flag
+and never a score ([[lat.md/agents/agent-rules]] → *Never grade pronunciation on ASR text*).
+
+The confidence and the limitations are **required** from version 2 on. The intelligibility is
+**optional**: a scorecard that says nothing about intelligibility is not wrong, it says less.
+
 ## The five sub-scores
 
 Each is defined by three things. `d` is the measured distance; `σ` is the reference spread; `x`
@@ -97,12 +138,19 @@ is reported separately as `identity_posterior` — never as the correctness scor
 
 | | |
 | --- | --- |
-| Measurement | LPC F1/F2/F3 of the learner's aligned vowel frames, against the model's `vowel_table()` targets and the native norm band |
+| Measurement | LPC F1/F2/F3 of the learner's aligned vowel frames, read in a band at the rate nearest 12 kHz, against the model's `vowel_table()` targets and the native norm band |
 | Reference | `vowel_table()` F1/F2/F3 per body, plus the native F1/F2 band per phone |
 | Transform | per-formula `x = (F_measured − F_target) / σ_native`, score `= exp(−0.5 Σ x²)` |
 
 Formant distance is normalised by the **native** spread, not by an arbitrary tolerance, so the
 score means "as close as a native speaker is".
+
+Formants are read in a band, not at the capture's own rate: an LPC of order 12 resolves F1 from F2
+only when the band is about 12 kHz wide, so the capture is band-limited and decimated to the rate
+nearest 12 kHz before the analysis (`formant_band` in `crates/drill-core/src/measure.rs`). Measured
+on a synthetic vowel with F1 623 Hz and F2 1714 Hz: a 48 kHz band and a 24 kHz band return no root
+at all, a 12 kHz band returns 603 and 1836, and an 8 kHz band returns a spurious 827 between the
+two, which the reading then takes for F2.
 
 ### Fluency
 
@@ -143,9 +191,27 @@ actually applies to. A dimension that applies to no phone in the attempt is excl
 mean and the exclusion is reported — an overall score is never computed from a subset without
 saying so.
 
+## What the engine measures first
+
+The scoring service is not built, but the attempt it will score is already measured.
+
+The Rust core trims the silence off the capture, lines it up with the plan's phones and answers
+with what it found in each of them: the formants of every vowel it could measure, the length of
+every phone, the sounds the learner added, the phones they did not make, and the stress they did
+or did not put where the plan puts it ([[lat.md/adr/0009-the-engine-measures-the-learners-attempt]]).
+
+Those are **measurements, not scores**, and the app shows them as such: the attempt panel gives
+the target's IPA against the IPA the engine heard, the learner's own waveform, and every phone
+with what is off about it — never said, nearer another vowel, too short, too long, the stress not
+heard ([[lat.md/architecture/drill-surface]]). Nothing in that panel is compared against a native
+speaker, because the native-speaker distributions this spec names are not loaded yet.
+
+The scoring service's job is the step after this one: to take the same measurements and compare
+them against the reference distributions below.
+
 ## Hard rules
 
-The four rules a scorecard may never break.
+The five rules a scorecard may never break.
 
 - **No score without a reference.** Every scored dimension carries a `reference` block with a
   `source` and a speaker count.
@@ -154,6 +220,8 @@ The four rules a scorecard may never break.
 - **Norm version.** The scorecard carries the `reference.version` of the norms used, so a stored
   score can always be traced to the norms it was computed against.
 - **No silent degradation.** A failed measurement produces `null` with a reason, not a zero.
+- **No scorecard without an account of itself.** A version-2 scorecard says how much the provider
+  trusts its own answer and what it could not judge; a scorecard that names neither is refused.
 
 ## What this spec deliberately leaves open
 

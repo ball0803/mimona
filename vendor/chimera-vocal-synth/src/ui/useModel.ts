@@ -35,7 +35,11 @@ export function getModel(body: BodyMix, sampleRate: number, catalog: Catalog): V
 }
 
 export function useModel(): React.MutableRefObject<VoiceModel | null> {
-  const body = useStore((s) => s.bodyMix);
+  const preview = useStore((s) => s.preview);
+  const body = useStore((s) => s.body);
+  // the body being previewed is the body on screen: the hand is on the triangle, and the airway
+  // follows it at once; the committed body is the one on screen otherwise
+  const current = preview ?? body;
   const ref = useRef<VoiceModel | null>(null);
   useEffect(() => {
     let alive = true;
@@ -46,7 +50,7 @@ export function useModel(): React.MutableRefObject<VoiceModel | null> {
     void loadCatalog().then(
       (catalog) => {
         if (!alive) return;
-        const m = getModel(body, SAMPLE_RATE, catalog);
+        const m = getModel(current, SAMPLE_RATE, catalog);
         void m.ready.then(
           () => {
             if (alive) ref.current = m;
@@ -59,6 +63,6 @@ export function useModel(): React.MutableRefObject<VoiceModel | null> {
     return () => {
       alive = false;
     };
-  }, [body]);
+  }, [current]);
   return ref;
 }

@@ -10,9 +10,9 @@ Every claim below was read in the source at the current commit, not recalled.
 
 | What was read | Where |
 | --- | --- |
-| the Rust core, command by command | `src-tauri/src/` — `lib.rs`, `target.rs`, `trajectory.rs`, `catalog.rs`, `geometry.rs`, `fixtures.rs` |
+| the Rust core, command by command | `crates/drill-core/src/` — `lib.rs`, `target.rs`, `trajectory.rs`, `catalog.rs`, `geometry.rs`, `dictionary.rs`, `exercise.rs`; `src-tauri/src/` is the thin Tauri wrapper over it |
 | the frontend, component by component | `vendor/chimera-vocal-synth/src/ui/` — `drill/`, `store.ts`, `transport.ts`, `attempt.ts`, `mic.ts`, `contract.ts`, `items.ts` |
-| the data contract in both languages | `vendor/chimera-vocal-synth/src/ui/contract.ts`, `schemas/target-spec.schema.json`, `src-tauri/src/target.rs` |
+| the data contract in both languages | `vendor/chimera-vocal-synth/src/ui/contract.ts`, `schemas/target-spec.schema.json`, `crates/drill-core/src/target.rs` |
 | the engine's language support | `vendor/chimera-vocal-synth/crates/chimera/src/phonetics/`, `vendor/chimera-vocal-synth/docs/language-front-ends.md` |
 | the graph's own record | `lat.md/` — `plans/work-plan.md`, `product/`, `architecture/`, `specs/`, `qa/` |
 
@@ -50,7 +50,7 @@ The vision's Section 2 describes the existing foundation. Here is what the code 
 | The vision says the platform has | Status | What the code does |
 | --- | --- | --- |
 | IPA-based mouth and articulation visualisation | Complete | `AnatomyView` draws the live track frame during playback, so the mouth cannot disagree with the sound (`AnatomyView.tsx:140-147`); at rest it draws the neutral articulation patched with the focus phone's coordinates (`store.ts:370`); the IPA glyph follows the playhead (`mouthIpa.ts:18-27`) |
-| Reference pronunciation playback | Complete | the target is rendered in Rust and comes over Tauri IPC (`store.ts:232`, `trajectory.rs:238`), played in the browser with Web Audio; no WASM anywhere in the bundle |
+| Reference pronunciation playback | Complete | the target is rendered in Rust and comes over Tauri IPC (`store.ts:232`, `src-tauri/src/trajectory.rs:17-28`), played in the browser with Web Audio; no WASM anywhere in the bundle |
 | Audio scrubbing | Complete | the scrubber holds a phone open under the hand and crossfades between carriers, with the voice alive throughout (`scrub.ts`, `transport.ts`, `store.ts:513-550`) |
 | Pausing | Missing | there is no pause action anywhere in the kept frontend; `transport.ts` exposes play, blend, release, scrub-end, stop and volume, and nothing that holds a position |
 | Slowing down | Partial | implemented as a **re-render** at half rate, not a resample (`store.ts:164`, `store.ts:481-498`); `transport.ts` contains no `playbackRate`, so nothing in the browser is ever slowed |
@@ -61,7 +61,7 @@ The vision's Section 2 describes the existing foundation. Here is what the code 
 | Looping a section | Missing | the only loop in the code is the internal grain loop inside a held phone's buffer (`transport.ts:86-92`); there is no loop control for a learner |
 | Suggestions for articulatory adjustments | Prototype | the drill displays the **target's** dominant articulators and their coordinates (`TargetScreen.tsx:115-149`); no code turns a learner measurement into a suggestion; the nearest thing is `closestOther` (`attempt.ts:167`), which names a competing **vowel**, not an articulator to move |
 | Visualising syllables | Missing | no syllable view exists; the only syllable code in the tree is the engine's `syllables.rs`, which the app never calls |
-| Identifying which sounds need stress | Missing | `stress` is in the contract (`contract.ts:46`) and in the Rust type (`target.rs:52`), and the drill UI never reads it — the search for `stress` across `src/ui/drill/` returns nothing |
+| Identifying which sounds need stress | Missing | `stress` is in the contract (`contract.ts:46`) and in the Rust type (`crates/drill-core/src/target.rs:142`), and the drill UI never reads it — the search for `stress` across `src/ui/drill/` returns nothing |
 
 **The honest reading.** The vision describes the foundation as already present. Four of its
 thirteen claims are exactly true, five are narrower than described, and four are absent. The
@@ -71,16 +71,16 @@ the loop and the articulatory suggestion are described in the vision and do not 
 
 ## The three pillars
 
-None of the vision's three pillars has any implementation.
+The dictionary is built. The other two have no implementation.
 
 | Pillar | Status | Evidence |
 | --- | --- | --- |
-| **Personal pronunciation dictionary** | Missing | the durable store exists in the Rust core — **T1.5** built it ([[lat.md/architecture/store]]) — but the frontend never calls it: no `record_attempt` anywhere in `src/` or `vendor/`, so nothing is saved, and `localStorage`, `sessionStorage` and `indexedDB` appear nowhere. The only word list is the hardcoded eight-word array `DRILL_ITEMS` (`items.ts:33-98`), and there is no search and no history |
-| **Exercise runtime** | Missing | the drill has exactly one exercise shape — hear, slow, scrub, record, measure. There is no perception exercise, no application exercise, no lesson structure and no exercise package; the search for `lesson` and `exercise` across the frontend and the Rust core finds nothing but this document and the vision |
-| **Curriculum system** | Missing | the curriculum exists as prose in [[lat.md/product/curriculum]] and as the hardcoded array `DRILL_ITEMS`, which is derived into `FOCUS_PHONES` (`items.ts:106-115`). There are no prerequisites, no levels, no review scheduling and no recommendation logic |
+| **Personal pronunciation dictionary** | **Partial** | the corpus is built: the store holds the dictionary's tables at schema version 3 ([[lat.md/architecture/store]] → *The word corpus*), the drill writes every attempt to it (`vendor/chimera-vocal-synth/src/ui/store.ts`, through `src/dictionary/attemptWriter.ts`), and the words screen reads it (`src/dictionary/`). What is missing is the **score**: the scoring service does not exist and the native-speaker norms do not exist either, so the record shows the *measurement* — what the learner produced against the target's phone sequence — and the five sub-scores, the reference distributions and the provider's confidence are fields the contract carries and nothing fills yet. The scorecard's own contract now carries `confidence`, `limitations` and `intelligibility` ([[lat.md/specs/scoring-spec]]), so the producer is built against the right shape when it is written |
+| **Exercise runtime** | Partial | the perception template exists — a minimal pair is played, the choice is scored against the exercise's own answer key, and the run is stored as a session (`crates/drill-core/src/exercise.rs`, `src/exercise/PerceptionExercise.tsx`). The production and application templates do not: the drill is still the drill, with one hardcoded target and no rubric |
+| **Curriculum system** | Missing | the curriculum exists as prose in [[lat.md/product/curriculum]] and as the hardcoded array `DRILL_ITEMS`, which is derived into `FOCUS_PHONES` (`items.ts:106-115`). There are no prerequisites, no levels and no recommendation logic. The corpus's own **review schedule** and its **recurring-sound detector** are the first pieces of scheduling in the app, and they schedule words and sounds rather than lessons ([[lat.md/architecture/store]] → *The word corpus*) |
 
-The one attempt-related thing the app itself does is keep a single in-memory `attempt` slot in the
-frontend store (`store.ts:123`), overwritten on every recording (`store.ts:576`). The durable
+The drill keeps one in-memory `attempt` slot in the frontend store (`store.ts:123`), overwritten on
+every recording (`store.ts:576`). The durable
 attempt history now exists in the Rust core, but nothing in the app writes to it yet, so the
 vision's requirement that previous attempts are never overwritten is still missing in the drill.
 
@@ -90,10 +90,10 @@ Six places carry the English assumption. Each is a small edit; together they are
 
 | # | Where | What is hard-wired | Evidence |
 | --- | --- | --- | --- |
-| 1 | the grapheme-to-phoneme step | the core calls `chimera::phonetics::english::EnglishG2P` with CMUdict, with no way to ask for another front end | `target.rs:14`, `target.rs:441-471` |
-| 2 | the planner's options | English contextual aspiration and weak-vowel timing are requested unconditionally | `target.rs:349` |
-| 3 | the phone classifier | `kind` is the engine's ten-value manner list, and the app compares it as bare strings | `inventory.rs:30-43`; `target.rs:623`, `target.rs:662`, `target.rs:737`, `target.rs:745`; `attempt.ts:111` |
-| 4 | the contract | `TargetSpec` carries `word`, `body` and `focus` — there is **no** language, locale, pack or accent field anywhere in the contract | `target.rs:36-44`; `contract.ts:29-38` |
+| 1 | the grapheme-to-phoneme step | the core reads CMUdict through `chimera::phonetics::english::EnglishG2P`, with no way to ask for another front end | `crates/drill-core/src/dictionary.rs:19-36`, `crates/drill-core/src/target.rs:545-548` |
+| 2 | the planner's options | English contextual aspiration and weak-vowel timing are requested unconditionally | `crates/drill-core/src/target.rs:524`, `crates/drill-core/src/target.rs:567` |
+| 3 | the phone classifier | `kind` is the engine's ten-value manner list, and the app compares it as bare strings | `inventory.rs:30-43`; `crates/drill-core/src/target.rs:471`; `attempt.ts:111` |
+| 4 | the contract | `TargetSpec` carries `word`, `body` and `focus` — there is **no** language, locale, pack or accent field anywhere in the contract | `crates/drill-core/src/target.rs:43-52`; `contract.ts:29-38` |
 | 5 | the content | the word list, the IPA focus list and the minimal pairs are English, hardcoded in the frontend | `items.ts:33-98` |
 | 6 | the reference data | the only named reference corpus is the English TSP Speech Database | `facts.ts:56` |
 
@@ -157,28 +157,29 @@ The vision wants three layers. Here is what each holds today.
 
 | Layer | Status | Evidence |
 | --- | --- | --- |
-| **Shared infrastructure** — capture, processing, segmentation, alignment, scoring plumbing, attempt history, comparison | Partial | capture and processing exist in the browser (`mic.ts`); segmentation is a level threshold (`attempt.ts:182-198`); **alignment does not exist** — no CTC, no MFA, no `wav2vec` anywhere in the repository, and no ASR crate in `Cargo.lock`; **attempt history exists in the Rust core** — the store keeps every attempt append-only (**T1.5**) — **but the drill never calls it**, so the app still keeps one attempt in memory |
+| **Shared infrastructure** — capture, processing, segmentation, alignment, scoring plumbing, attempt history, comparison | Partial | capture and processing exist in the browser (`mic.ts`); segmentation is a level threshold (`attempt.ts:182-198`); **alignment does not exist** — no CTC, no MFA, no `wav2vec` anywhere in the repository, and no ASR crate in `Cargo.lock`; **attempt history exists and is written** — the store keeps every attempt append-only, and the drill writes each one and links it to the word it was about |
 | **Language-specific intelligence** — phoneme recognition, the language's rules, phonetic analysis, prosody | Missing | the only measurement is a nearest-neighbour over the catalogue's vowel table (`attempt.ts:154-170`) |
 | **External providers** — ASR, forced alignment, phoneme recognition, assessment | Missing | the scoring service is specified in [[lat.md/specs/scoring-spec]] and mirrored in the frontend contract, but **there is no service code**: the search for `*.py` outside `.venv` returns nothing, and `vite.config.ts` watch-ignores a `scoring-service/` directory that does not exist |
 | **Provider pluggability** | Missing | nothing defines a provider interface; the frontend talks to one imagined HTTP service with a hardcoded URL shape |
-| **Accuracy / intelligibility / confidence kept apart** | Missing | the scorecard contract has `scores` and `reasons` but **no `confidence` field and no `limitations` field** (`contract.ts:200-224`); the words "confidence" and "limitation" appear nowhere in the contract or the graph |
+| **Accuracy / intelligibility / confidence kept apart** | Partial | the scorecard contract now carries all three, and keeps them apart: `confidence` is how much the provider trusts its own answer, `limitations` says what the attempt could not be judged on, and `intelligibility` is a flag that answers only "was it understood?" ([[lat.md/specs/scoring-spec]] → *What the scorecard says about itself*). Version 2 refuses a scorecard that names no confidence or no limitations, and a version-1 scorecard still reads. What is missing is the producer: there is no scoring service, so nothing fills the three fields yet |
 
-The last row is the one the vision is most specific about, and it is a contract gap rather than a
-modelling gap: the scorecard shape is already close to what the vision wants, and it does not
-carry the two fields the vision requires.
+The last row was the one the vision was most specific about, and it was a contract gap rather than
+a modelling gap: the scorecard shape did not carry the two fields the vision requires. That gap
+is closed — the fields are in the spec, in the Rust type and in the frontend mirror — and what
+remains is the producer, which is the same long pole as the norms.
 
 ## The packages and the import surface
 
-Nothing in the vision's packaging or import surface has an implementation.
+The import surface has an implementation; the packaging surface does not.
 
 | Vision capability | Status | Evidence |
 | --- | --- | --- |
 | Language pack format | Missing | no manifest, no pack loader, no version or dependency field anywhere |
 | Lesson packages | Missing | no lesson JSON, no lesson schema, no loader |
 | Exercise packages | Missing | no exercise template exists for the application to execute a package against |
-| Reference audio packages | Missing | the eight fixture words are dumped by a Rust test into `fixtures/` (`fixtures.rs:208-280`); there is no package format |
+| Reference audio packages | Missing | the eight drill words are the drill's own items (`DRILL_ITEMS`), rendered on demand by the engine rather than stored as a package; there is no package format |
 | Assessment packages | Missing | no provider interface to package |
-| Dictionary import | Missing | no importer, no adapter interface, no normalisation step; the vision's own reference design (Yomitan-style importers) has no counterpart |
+| Dictionary import | Partial | the adapter interface (`DictionaryImporter`), the two importers (Yomitan JSON and CSV), the normalisation into the platform's own entry and the undo are all there (`crates/drill-core/src/import/`, `src-tauri/src/importer.rs`). An imported entry becomes a word row that records the import that added it, and deleting that import removes exactly the entries it added. A reading the platform cannot map to one phone waits in the corpus as a choice, and the dictionary screen offers the alternatives — the reading the learner picks is the one that is stored (`src-tauri/src/dictionary_choices.rs`). The external phonemizer is not built — a reading it cannot convert is unresolved with the reason naming the two ways out — and no screen calls the import command yet, so a learner cannot yet import from the app |
 | Package versioning, dependencies, compatibility, authorship, licence | Missing | the vision's own requirement that a provider change must not break an existing package is unimplementable today, because a package has no format to depend on |
 
 ## Architectural conflicts
@@ -187,13 +188,13 @@ The places where the existing architecture and the vision disagree. Each names t
 evidence, and what it costs.
 
 **C1 — The contract has no language dimension.** `TargetSpec` is `version, word, body, focus,
-sample_rate, total_duration_s, phonemes` (`target.rs:36-44`, `contract.ts:29-38`). A pack cannot
+sample_rate, total_duration_s, phonemes` (`crates/drill-core/src/target.rs:43-52`, `contract.ts:29-38`). A pack cannot
 be expressed in it. This is the root conflict: every other language requirement is downstream of
 it. *Cost:* the target contract must change, and the change is not additive — see C9.
 
 **C2 — The phone classifier is a string with a closed vocabulary.** `kind` is the engine's
 `Manner::as_str()`, ten values (`inventory.rs:30-43`), compared as bare strings in Rust
-(`target.rs:623`, `target.rs:737`) and in the frontend (`attempt.ts:111`). A language whose
+(`crates/drill-core/src/target.rs:471`) and in the frontend (`attempt.ts:111`). A language whose
 inventory does not map onto that vocabulary — Mandarin's apical vowels, a Japanese geminate as one
 mora — has nowhere to go. *Cost:* `kind` becomes a documented vocabulary, or the manner and place
 become explicit fields.
@@ -219,7 +220,7 @@ The shape is right and the plumbing is absent. *Cost:* none beyond doing it — 
 provider interface should be defined at this boundary, because the boundary already exists.
 
 **C6 — There is no place for tone, pitch accent or syllable structure.** The contract has
-`stress: number | null` — a 0/1 stress flag (`target.rs:52`, `contract.ts:46`) — and nothing else
+`stress: number | null` — a 0/1 stress flag (`crates/drill-core/src/target.rs:142`, `contract.ts:46`) — and nothing else
 prosodic. The engine has `PlanOptions.accent` for pitch excursion and an `Intonation` enum, and
 neither reaches the contract. The engine has `syllables.rs`; the app never calls it. The vision
 requires stress, rhythm, intonation, tone and pitch accent, and syllable structure. *Cost:* the
@@ -230,21 +231,32 @@ compares the learner's F1/F2 to the engine's own calibrated vowel table
 (`attempt.ts:121`, `analysis.ts` via `catalog.vowelTargets`), which is formant-accurate but
 robotic — upstream measured about 37 % word error rate on the synth's own sentences against
 2.7 % on real recordings ([[lat.md/product/intent]]). The vision requires the platform to
-distinguish acoustic accuracy from intelligibility from model confidence. Today the platform has
-one reference and no confidence notion. *Cost:* this is the long pole, and it is the same long pole
+distinguish acoustic accuracy from intelligibility from model confidence. The contract now
+distinguishes them — `confidence`, `limitations` and `intelligibility` are separate fields at the
+scorecard level ([[lat.md/specs/scoring-spec]]) — but nothing fills them yet, because there is
+still one reference and no producer. *Cost:* this is the long pole, and it is the same long pole
 the existing work plan already carries — see [[lat.md/plans/work-plan]] Phase 2 and 3.
 
-**C8 — The store keeps one attempt in memory, and nothing in the app reaches the durable store.**
-`attempt` is one field (`store.ts:123`) overwritten on each recording (`store.ts:576`), and the
-drill never calls the Rust store, so nothing the learner does is persisted. The vision's
-dictionary, its attempt history, its progress and its review scheduling all need durable state,
-and that state now exists: **T1.5** built it ([[lat.md/architecture/store]]). What is missing is
-the call — the drill has to record its attempts, and that is **T4.1** and **T4.8**. *Cost:* a
-call, not a subsystem.
+**C8 — RESOLVED: the app now reaches the durable store.**
+`attempt` is still one field in the frontend store (`store.ts:123`) overwritten on each recording
+(`store.ts:576`), but the recording is also written to the Rust store, through the app's own helper
+(`src/dictionary/attemptWriter.ts`), and the word it was about is linked to it. The store was built
+by **T1.5** ([[lat.md/architecture/store]]); the corpus's tables were added at schema version 3,
+and the words screen reads them. *Cost:* paid.
+
+**C8a — The drill's measurement is not a score, and nothing may make it one.**
+The drill measures the learner against the **model's** own target, and it has no native-speaker
+reference to measure against, so the attempt it writes carries **no scorecard**. The store refuses
+a score that names no reference distribution, and it is right to. The words screen therefore shows
+the *measurement* — what the learner produced against the target's phone sequence — and says so
+in words rather than showing a number without one. This is not a missing feature to be hurried:
+it is the rule from [[lat.md/adr/0002-native-speaker-norms-as-ground-truth]] holding, and it is
+why the norms are the long pole ([[lat.md/plans/work-plan]] Phase 3). *Cost:* the score arrives
+when the norms do.
 
 **C9 — The contract's version rule will not survive the vision.** The rule is "bumped only for a
 breaking change; additive fields do not bump it" (`lat.md/specs/target-spec.md:9`), and
-`SPEC_VERSION` is a bare `const` with no policy comment beside it (`target.rs:31`). But the fields
+`SPEC_VERSION` is a bare `const` with no policy comment beside it (`crates/drill-core/src/target.rs:38`). But the fields
 the vision requires — a language or pack identity, a prosodic slot, a syllable grouping — are
 additive, and an additive change to this contract is *not* safe for a consumer that ignores them:
 a version-1 consumer reading a Japanese pack's contract would apply English timing and English
@@ -252,14 +264,15 @@ syllable assumptions to it. *Cost:* the vision forces a version bump, and the bu
 re-stated rather than inherited. Recorded as [[lat.md/product/decisions]].
 
 **C10 — `focus` is a stub the vision needs.** The Rust core always emits `focus: None`
-(`target.rs:404`), though the schema says focus "must be present in phonemes". The frontend
+(`crates/drill-core/src/target.rs:619`), though the schema says focus "must be present in phonemes". The frontend
 resolves the focus from its own hardcoded list (`store.ts:458-467`). A pack that supplies its own
 curriculum needs to supply the focus. *Cost:* trivial, and it must not be done as a silent change
 to the contract's meaning.
 
-**C11 — Three commands are implemented and never called.** `plan_target`, `render_target` and
-`sample_rate` exist and are registered (`lib.rs:54-66`) but the live frontend never invokes them;
-only the dev mock handles them. They are the natural seam for the pack-aware planning the vision
+**C11 — Three commands exist and the live frontend never invokes them.** `plan_target`,
+`render_target` and `sample_rate` exist and are registered (`src-tauri/src/lib.rs:107-110`), but
+the live frontend never invokes them; the browser preview's WebAssembly engine is what answers
+them there (`crates/drill-wasm`). They are the natural seam for the pack-aware planning the vision
 needs. *Cost:* none — an asset, not a conflict.
 
 ## Technical constraints
@@ -270,7 +283,7 @@ The facts that bound what any plan can promise.
 | --- | --- | --- |
 | **The engine is vendored and pinned** | Chimera at `bd269c5d13e9dd04c099deec5fff769ccc5f52c43`; `crates/chimera/` is never modified | language-specific phonetics cannot go in the engine. They go in a pack, in the app |
 | **The Android microphone is still undeclared** | `RECORD_AUDIO` is absent from the manifest; **T1.3** is not started ([[lat.md/plans/work-plan]]) | every "record on a phone" claim is unproven, and the vision's Step 6 depends on recording |
-| **Nothing the learner does is persisted** | the durable store exists (**T1.5**) but the drill never calls it, so the app's own attempts are still lost | three of the vision's pillars are blocked on **T4.1** and **T4.8**, not on a task that has to be written |
+| **Nothing the learner does is persisted** | **resolved** — the drill writes every attempt to the store, and the word it was about is linked to it, so the corpus fills itself from the learner's own voice | — |
 | **No scoring service exists** | no Python source outside `.venv`; the service is a specification | the vision's Step 6 "useful feedback" and the whole of Phase 6 are blocked on the existing Phases 2–3 |
 | **The reference corpus is English and narrow** | TSP: 23 speakers, 72 sentences, BSD; the norms do not exist yet | the curriculum can only be as wide as the norms, and no second language has norms at all |
 | **Lexicon licences travel with the data** | CMUdict is bundled as a Tauri resource; `mandarin.txt.gz` is MIT-licensed pinyin data; both licences live in the vendor tree | a pack's lexicon must carry its licence into the package manifest — which the vision already requires |
@@ -285,13 +298,13 @@ must survive whatever the platform work does.
 
 | Preserved capability | Where it lives | Note |
 | --- | --- | --- |
-| the live mouth that follows the sound | `AnatomyView.tsx:140-147`, `trajectory.rs:98-128` | the track and the audio come from one render; this is why they cannot disagree |
-| the native-render path with no WASM | `tauriEngine.ts`, `lib.rs:54-66` | [[lat.md/adr/0006-tauri-engine-adapter-over-wasm]] |
+| the live mouth that follows the sound | `AnatomyView.tsx:140-147`, `crates/drill-core/src/trajectory.rs:142-144` | the track and the audio come from one render; this is why they cannot disagree |
+| the native-render path with no WASM | `tauriEngine.ts`, `src-tauri/src/lib.rs:107-110` | [[lat.md/adr/0006-tauri-engine-adapter-over-wasm]] |
 | the scrubber's carrier model | `scrub.ts`, `blendSlots.ts`, `transport.ts`, `store.ts` | a stop carries no voice; the voice crosses it |
 | the speed re-render | `store.ts:376-388`, `store.ts:481-498` | slow is a re-render, and the word keeps its pitch |
 | the capture path and its privacy property | `mic.ts:43-118` | the recording never leaves the browser today; that must be stated, not quietly changed |
-| the geometry commands | `geometry.rs` | five commands, 13 tests, and the basis of every visual |
-| the word's own pitch under the hand | `target.rs:276-288` | the held phone takes the word's F0 |
+| the geometry commands | `src-tauri/src/geometry.rs`, `crates/drill-core/src/geometry.rs` | five commands, 13 tests, and the basis of every visual |
+| the word's own pitch under the hand | `crates/drill-core/src/target.rs:287-296` | the held phone takes the word's F0 |
 | the existing contract's shape | `contract.ts`, `schemas/target-spec.schema.json` | the scorecard shape is already right; the vision needs fields added, not a new contract |
 | the pinned build | `Cargo.lock`, the vendored SHA | |
 
@@ -306,11 +319,11 @@ One line per phase, with the reason.
 | Vision phase | Verdict | Why |
 | --- | --- | --- |
 | **1 — Establish the pronunciation foundation** | **Partly met** | synthesis, playback, scrubbing, capture, the live mouth and a vowel comparison are shipped; alignment, scoring, native norms, attempt history, pause, loop, syllable view and stress display are not |
-| **2 — Personal pronunciation dictionary** | **Not started** | the durable store exists (**T1.5**) but the app never writes to it; the dictionary's own tables are a later task |
+| **2 — Personal pronunciation dictionary** | **Partly met** | the corpus, the drill's write path, the words screen, the six collections, the recurring-sound detector and the review schedule are built. The score is not: there is no scoring service and no native-speaker norms, so the record shows the measurement and no scorecard is written |
 | **3 — Exercise runtime** | **Not started** | no exercise template of any kind |
 | **4 — Curriculum system** | **Not started** | a hardcoded word array is not a curriculum system |
-| **5 — Language packs and dictionary import** | **Not started** | but the engine already has the front-end/back-end split and seven front ends, so the architecture is nearer than the app is |
-| **6 — Expand pronunciation assessment** | **Not started** | the contract has no provider interface and no confidence field |
+| **5 — Language packs and dictionary import** | **Partly met** | the dictionary importer is built — the adapter interface, a Yomitan JSON importer and a CSV importer, the normalisation into the platform's own entry, and the undo. The packs are not: there is no manifest, no loader and no second-language pack, though the engine already has the front-end/back-end split and seven front ends, so the architecture is nearer than the app is |
+| **6 — Expand pronunciation assessment** | **Not started** | the contract has no provider interface, and the confidence, limitations and intelligibility it now carries are filled by nothing |
 | **7 — Community content ecosystem** | **Not started** | no package format of any kind exists |
 
 ## What this assessment did not cover
@@ -328,5 +341,5 @@ Stated so the boundaries of the claim are known.
   adequate for spoken Japanese is an open question this assessment did not answer.
 - **No usability question was asked.** Whether a learner would find the drill engaging is not a
   question the codebase can answer.
-- **The eight-word fixture set is a test fixture, not a curriculum.** It is not evidence that the
-  curriculum is covered.
+- **The eight words are the drill's own v1 items — a curriculum slice, not the whole curriculum.**
+  They are not evidence that the curriculum is covered.

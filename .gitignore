@@ -25,8 +25,3 @@ __pycache__/
 *.py[cod]
 .venv/
 venv/
-
-# The browser mock's audio fixtures: the engine's renders, dumped by `npm run fixtures`.
-# The JSON fixtures are kept (they are small and they are what the mock reads); the audio is
-# 1.2 MB of binary and is regenerated on demand.
-fixtures/audio/

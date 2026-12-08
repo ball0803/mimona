@@ -1,4 +1,4 @@
-import { useEffect, useState, type KeyboardEvent, type PointerEvent } from "react";
+import { useEffect, useMemo, useState, type KeyboardEvent, type PointerEvent } from "react";
 import { usePhosphor } from "../usePhosphor.ts";
 import { useStore } from "../store.ts";
 import { audibleSpan } from "../scrub.ts";
@@ -6,6 +6,8 @@ import { emphasise, emphasisCurve, emphasisScale, stressLabel } from "../emphasi
 import * as transport from "../transport.ts";
 import { TEXT, V } from "../colors.ts";
 import { beam, beamPts, ipaGlyph, label, LABEL_MIN, seg } from "../render/vector.ts";
+import { MISSING } from "./attemptIpa.ts";
+import { learnerGraph } from "./learnerRibbon.ts";
 import "./drill.css";
 
 /**
@@ -25,6 +27,13 @@ import "./drill.css";
  * THE EMPHASIS IS MEASURED, NOT DRAWN. It comes from the same render the learner is about to hear,
  * so the shape on the screen is the shape in the sound.
  *
+ * THE LEARNER'S OWN VOICE OVER IT. Once the learner has spoken the word, their own line is drawn
+ * over the model's — in white, and scaled against their own loudest moment, so the two are a
+ * comparison of shape and not of loudness. Under it, each column says which sound the learner
+ * actually made, and how long they held it against the model's own length. The two columns are the
+ * same columns: the engine lined the capture up with the plan, so the learner's sounds have a
+ * place in the model's word.
+ *
  * THE HAND IS THE CLOCK. Dragging plays the word from where the finger is, and letting go lets the
  * word play on. The arrow keys walk the phone boundaries, so the strip is usable without a mouse.
  */
@@ -36,8 +45,11 @@ const GRAPH_H = 52;
 const GRAPH_BASE = GRAPH_TOP + GRAPH_H;
 const GLYPH_Y = GRAPH_BASE + 18;
 const STRESS_Y = GLYPH_Y + 4;
-const AXIS_Y = GRAPH_BASE + 30;
-const CANVAS_H = 112;
+const LEARN_GLYPH_Y = GLYPH_Y + 20;
+const LEARN_TARGET_BAR_Y = LEARN_GLYPH_Y + 12;
+const LEARN_BAR_Y = LEARN_TARGET_BAR_Y + 7;
+const AXIS_Y = LEARN_BAR_Y + 12;
+const CANVAS_H = AXIS_Y + 20;
 
 export function WordRibbon() {
   const spec = useStore((s) => s.spec);
@@ -54,18 +66,20 @@ export function WordRibbon() {
   /** Whether the sound is playing now. */
   const [playing, setPlaying] = useState(false);
 
+  const mine = useMemo(() => learnerGraph(attempt?.measurement ?? null, spec), [attempt?.measurement, spec]);
+
   useEffect(
     () =>
       transport.onTick(() => {
         const isPlaying = transport.isPlaying();
         setPlaying((s) => (s === isPlaying ? s : isPlaying));
-        const at = Math.round(transport.playhead() * 1000);
+        const at = Math.round(transport.trackTime() * 1000);
         setHeard((s) => (s === at ? s : at));
       }),
     [],
   );
 
-  const ref = usePhosphor(({ ctx, w, h }) => {
+  const ref = usePhosphor(({ ctx, w }) => {
     const st = useStore.getState();
     const plan = st.spec;
     if (!plan) return;
@@ -74,6 +88,8 @@ export function WordRibbon() {
     if (!(total > 0)) return;
 
     const x = (t: number) => PAD_L + ((t - wordSpan.t0) / total) * (w - PAD_L - PAD_R);
+    /** the strip's own scale: how many pixels a second of the word is worth */
+    const pxPerSec = (w - PAD_L - PAD_R) / total;
 
     const frames = st.trajectory?.frames ?? null;
     const measured = emphasise(plan, frames);
@@ -92,6 +108,43 @@ export function WordRibbon() {
     // THE EMPHASIS: one line, the engine's own output level over the word.
     const levelPts: Array<[number, number]> = curve.map((s) => [x(s.t), GRAPH_BASE - (s.level / scale) * GRAPH_H]);
     if (levelPts.length > 1) beamPts(ctx, levelPts, V.amber, 1.6, { alpha: 0.95, hot: true });
+
+    // THE LEARNER'S OWN LINE: their voice over the model's, in the model's own columns. Each line
+    // is scaled against its own loudest moment, so the picture is where the stress went rather
+    // than how loud each of them was.
+    if (mine) {
+      const myPts: Array<[number, number]> = mine.curve.map((s) => [x(s.t), GRAPH_BASE - (s.level / mine.scale) * GRAPH_H]);
+      if (myPts.length > 1) beamPts(ctx, myPts, V.white, 1.3, { alpha: 0.95 });
+
+      // THE LEARNER'S OWN SOUNDS: what was really said in each column. A sound that was not made
+      // is the engine's own empty-set mark, and a vowel made as another vowel is that vowel.
+      for (const p of mine.phones) {
+        const mid = (x(p.tt0) + x(p.tt1)) / 2;
+        const colour = p.missing || p.off ? V.yellow : V.white;
+        ipaGlyph(ctx, mid, LEARN_GLYPH_Y, p.missing ? MISSING : p.ipa, 15, colour);
+      }
+
+      // THE LENGTHS: the model's own plan for that sound, and the length the learner actually
+      // held, on the same seconds-per-pixel, so a longer bar is a sound they dragged out.
+      for (const p of mine.phones) {
+        const from = x(p.tt0);
+        if (p.targetDurationS !== null) {
+          const to = from + p.targetDurationS * pxPerSec;
+          seg(ctx, from, LEARN_TARGET_BAR_Y, to, LEARN_TARGET_BAR_Y, V.blueDim, 1.5, { alpha: 0.9 });
+        }
+        if (p.durationS !== null) {
+          const to = Math.min(w - PAD_R, from + p.durationS * pxPerSec);
+          seg(ctx, from, LEARN_BAR_Y, to, LEARN_BAR_Y, p.durationOff ? V.yellow : V.white, 2, { alpha: 0.95 });
+        }
+      }
+
+      // A SOUND THE LEARNER ADDED: a tick where it fell, in the colour of a sound that was not
+      // asked for.
+      for (const e of mine.extras) {
+        const px = x(e.tt0);
+        seg(ctx, px, LEARN_GLYPH_Y - 9, px, LEARN_GLYPH_Y + 5, V.yellow, 1.4, { alpha: 0.95 });
+      }
+    }
 
     // THE PHONES: named under the curve they belong to, and the one that carries the word's weight
     // is underlined, because a phone can be loud without carrying the stress.
@@ -201,7 +254,11 @@ export function WordRibbon() {
         style={{ height: CANVAS_H }}
         role="slider"
         tabIndex={0}
-        aria-label="The target word: drag to scrub, and the arrow keys to move between its sounds"
+        aria-label={
+          mine
+            ? "The target word with your own voice over it: drag to scrub, and the arrow keys to move between its sounds"
+            : "The target word: drag to scrub, and the arrow keys to move between its sounds"
+        }
         aria-valuemin={minMs}
         aria-valuemax={maxMs}
         aria-valuenow={shown}
@@ -235,6 +292,14 @@ export function WordRibbon() {
           <span className={`drill-ribbon-match${measure.off ? " is-off" : ""}`}>
             {focus} {measure.matchPercent}% OF THE MODEL
             {measure.off && measure.closestOther ? ` · NEARER ${measure.closestOther}` : ""}
+          </span>
+        )}
+        {mine && (
+          <span className="drill-ribbon-legend">
+            <span className="drill-ribbon-swatch is-model" />
+            MODEL
+            <span className="drill-ribbon-swatch is-yours" />
+            YOURS
           </span>
         )}
         <span className="drill-ribbon-hint">DRAG TO SCRUB · ARROWS MOVE BETWEEN SOUNDS</span>

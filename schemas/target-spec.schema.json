@@ -17,8 +17,24 @@
       "description": "The English word that was planned."
     },
     "body": {
-      "enum": ["male", "female", "child"],
-      "description": "The body's preset."
+      "type": "object",
+      "required": ["female", "child"],
+      "additionalProperties": false,
+      "properties": {
+        "female": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1,
+          "description": "The female share of the body."
+        },
+        "child": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1,
+          "description": "The child share of the body."
+        }
+      },
+      "description": "The body the target was rendered with, as the engine's own mix: the female and child shares, which blend the three calibrated bodies continuously."
     },
     "focus": {
       "type": ["string", "null"],

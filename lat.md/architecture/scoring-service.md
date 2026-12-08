@@ -23,7 +23,7 @@ The runtime, libraries and tools the scoring service runs on.
 | API | FastAPI + uvicorn | installed in `.venv` (CPython 3.12.12) |
 | Alignment | wav2vec2 phone CTC + forced alignment | `facebook/wav2vec2-lv-60-espeak-cv-ft` or the XLSR-53 variant; 392-token vocabulary |
 | Runtime deps | torch 2.9.1+cpu, torchaudio 2.9.1+cpu, transformers 4.57.6 | in `.venv`; CPU-only, because the CTC model runs on CPU |
-| Formants | LPC, order 12 | mirrors `estimate_formants` in `crates/chimera/src/analysis/lpc.rs` |
+| Formants | LPC, order 12, on a band at the rate nearest 12 kHz | mirrors `estimate_formants` in `crates/chimera/src/analysis/lpc.rs`; the band is not optional — order 12 spreads six pole pairs over whatever band it is given, so a wider band returns no formant at all and a narrower one returns a spurious root between F1 and F2 |
 | Reference norms | derived from TSP alignments | see [[lat.md/adr/0004-tsp-as-reference-corpus]] |
 | Storage | SQLite (attempts, scores) | written by the client; the service reads and writes the same file |
 | Offline tooling | separate envs | MFA in `~/.cache/chimera-mfa`, Whisper in `~/.cache/chimera-asr` — never in the request path |

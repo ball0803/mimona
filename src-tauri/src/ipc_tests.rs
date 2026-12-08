@@ -17,7 +17,7 @@ use std::sync::Mutex;
 use chimera::anatomy::human::NEUTRAL;
 use serde_json::{json, Value};
 
-use crate::{catalog, geometry, store};
+use crate::{catalog, exercise, geometry, store, trajectory};
 
 /// The sample rate the app runs at.
 const FS: f64 = 48_000.0;
@@ -541,9 +541,12 @@ fn mock_store_app(folder: &std::path::Path) -> tauri::App<tauri::test::MockRunti
 /// The scorecard the frontend sends: the service's own contract, so snake_case.
 fn scorecard_json() -> Value {
     json!({
-        "version": 1,
+        "version": 2,
         "attempt_id": "att_ipc_0000000000000000000001",
         "target": { "word": "buttercup", "focus": "ə", "version": 1 },
+        "confidence": 0.72,
+        "limitations": ["no native-speaker reference for /ɹ/ yet"],
+        "intelligibility": { "understood": true, "source": "wer" },
         "phones": [{
             "ipa": "ə",
             "kind": "vowel",
@@ -724,4 +727,461 @@ fn an_attempt_that_was_never_scored_has_no_phones_over_ipc() {
         phones.as_array().expect("the phones are an array").is_empty(),
         "an unscored attempt has no phones: {phones}"
     );
+}
+
+/// The mock app for the exercise runtime's commands, with a store over a folder of its own.
+fn mock_exercise_app(folder: &std::path::Path) -> tauri::App<tauri::test::MockRuntime> {
+    tauri::test::mock_builder()
+        .manage(store::Store::new(folder.to_path_buf()))
+        .invoke_handler(tauri::generate_handler![
+            exercise::perception_exercises,
+            trajectory::stimulus_trajectory,
+            store::record_exercise_session,
+            store::list_exercise_sessions
+        ])
+        .build(tauri::test::mock_context(tauri::test::noop_assets()))
+        .expect("the mock app builds")
+}
+
+/// The perception exercises answer the frontend's shape: an array, camelCase keys, and the
+/// template's own names.
+#[test]
+fn the_perception_exercises_over_ipc_answer_the_frontend_shape() {
+    let folder = tempfile::tempdir().expect("a temporary folder");
+    let app = mock_exercise_app(folder.path());
+    let webview = mock_webview(&app);
+
+    let exercises = invoke(&webview, "perception_exercises", json!({}))
+        .expect("the exercises answer");
+    let exercises = exercises.as_array().expect("the exercises are an array");
+    assert!(
+        exercises.len() >= 3,
+        "the app ships one exercise per perception kind, got {}",
+        exercises.len()
+    );
+
+    let exercise = &exercises[0];
+    assert!(
+        exercise["id"]
+            .as_str()
+            .is_some_and(|id| id.starts_with("en.perception.")),
+        "the exercise names itself: {exercise}"
+    );
+    assert!(
+        exercise["kind"].as_str().is_some_and(|kind| matches!(
+            kind,
+            "minimal_pair" | "pronunciation_choice" | "prosody_choice"
+        )),
+        "the kind is one of the template's: {exercise}"
+    );
+    assert_eq!(exercise["scoring"]["kind"], "choice_accuracy");
+    assert_eq!(
+        exercise["scoring"]["intoScorecard"], false,
+        "a perception exercise never writes to the scorecard"
+    );
+
+    let item = &exercise["items"][0];
+    assert!(item["id"].as_str().is_some(), "the item names itself: {item}");
+    assert!(item["prompt"].as_str().is_some(), "the item has a prompt: {item}");
+    assert!(
+        item["stimulusOptions"].is_array(),
+        "the answer key is camelCase: {item}"
+    );
+    assert!(item["stimuli"].is_array(), "the item has stimuli: {item}");
+    assert!(item["options"].is_array(), "the item has options: {item}");
+
+    let stimulus = &item["stimuli"][0];
+    assert!(
+        stimulus["kind"]
+            .as_str()
+            .is_some_and(|kind| matches!(kind, "text" | "ipa")),
+        "the stimulus says how it is written: {stimulus}"
+    );
+    assert!(stimulus["value"].as_str().is_some(), "the stimulus has a value");
+    assert!(stimulus["body"].as_str().is_some(), "the stimulus has a body");
+
+    let option = &item["options"][0];
+    assert!(option["id"].as_str().is_some(), "the option names itself: {option}");
+    assert!(option["label"].as_str().is_some(), "the option has a label");
+    assert!(option["ipa"].as_str().is_some(), "the option has an IPA");
+}
+
+/// A stimulus is played over IPC, whichever kind it is, and comes back as a track.
+#[test]
+fn a_stimulus_over_ipc_answers_a_track() {
+    let folder = tempfile::tempdir().expect("a temporary folder");
+    let app = mock_exercise_app(folder.path());
+    let webview = mock_webview(&app);
+
+    let track = invoke(
+        &webview,
+        "stimulus_trajectory",
+        json!({ "kind": "ipa", "value": "ʃˈɪp", "body": "male" }),
+    )
+    .expect("the stimulus answers");
+
+    assert_eq!(track["sampleRate"], 48_000, "the track is at the engine's rate");
+    assert!(
+        track["frames"]
+            .as_array()
+            .is_some_and(|frames| !frames.is_empty()),
+        "the track carries frames: {track}"
+    );
+    assert!(
+        track["samples"]
+            .as_array()
+            .is_some_and(|samples| !samples.is_empty()),
+        "the track carries audio"
+    );
+
+    let error = invoke(
+        &webview,
+        "stimulus_trajectory",
+        json!({ "kind": "song", "value": "right", "body": "male" }),
+    )
+    .expect_err("an unknown kind is an error");
+    assert!(error.is_string(), "the error is a string: {error}");
+}
+
+/// THE BODY COMES IN EITHER WAY OVER IPC: a preset name, or the two weights of a body between
+/// the presets. An unknown name is an error, not a fallback to the male body.
+#[test]
+fn a_body_over_ipc_may_be_named_or_mixed() {
+    let folder = tempfile::tempdir().expect("a temporary folder");
+    let app = mock_exercise_app(folder.path());
+    let webview = mock_webview(&app);
+
+    let named = invoke(
+        &webview,
+        "stimulus_trajectory",
+        json!({ "kind": "ipa", "value": "ʃˈɪp", "body": "female" }),
+    )
+    .expect("the named body answers");
+    assert!(
+        named["samples"]
+            .as_array()
+            .is_some_and(|samples| !samples.is_empty()),
+        "the named body's track carries audio"
+    );
+
+    let mixed = invoke(
+        &webview,
+        "stimulus_trajectory",
+        json!({
+            "kind": "ipa",
+            "value": "ʃˈɪp",
+            "body": { "female": 0.5, "child": 0.2 }
+        }),
+    )
+    .expect("the mixed body answers");
+    assert_eq!(
+        mixed["spec"]["body"]["female"], serde_json::json!(0.5),
+        "the track's spec says the body it was planned for"
+    );
+    assert_eq!(mixed["spec"]["body"]["child"], serde_json::json!(0.2));
+
+    let error = invoke(
+        &webview,
+        "stimulus_trajectory",
+        json!({ "kind": "ipa", "value": "ʃˈɪp", "body": "giant" }),
+    )
+    .expect_err("an unknown body is an error");
+    assert!(error.is_string(), "the error is a string: {error}");
+    let message = error.as_str().unwrap_or_default();
+    assert!(
+        message.contains("unknown body"),
+        "the error names the unknown body: {message}"
+    );
+
+    let error = invoke(
+        &webview,
+        "stimulus_trajectory",
+        json!({
+            "kind": "ipa",
+            "value": "ʃˈɪp",
+            "body": { "female": 1.5, "child": 0.0 }
+        }),
+    )
+    .expect_err("a weight out of range is an error");
+    assert!(error.is_string(), "the error is a string: {error}");
+}
+
+/// A run is scored and recorded over IPC: the client sends the exercise and the answers, and the
+/// core answers with the run it scored.
+#[test]
+fn a_session_over_ipc_is_recorded_and_read_back() {
+    let folder = tempfile::tempdir().expect("a temporary folder");
+    let app = mock_exercise_app(folder.path());
+    let webview = mock_webview(&app);
+
+    let exercises = invoke(&webview, "perception_exercises", json!({}))
+        .expect("the exercises answer");
+    let exercise = &exercises.as_array().expect("an array")[0];
+    let answers: Vec<Value> = exercise["items"]
+        .as_array()
+        .expect("the items are an array")
+        .iter()
+        .map(|item| {
+            json!({
+                "itemId": item["id"],
+                "play": 0,
+                "choice": item["stimulusOptions"][0]
+            })
+        })
+        .collect();
+    let item_count = answers.len();
+
+    let run = invoke(
+        &webview,
+        "record_exercise_session",
+        json!({ "exercise": exercise, "answers": answers }),
+    )
+    .expect("the run is recorded");
+
+    assert_eq!(run["template"], "perception", "the run names its template");
+    assert_eq!(run["kind"], exercise["kind"], "the run names its kind");
+    assert_eq!(run["exerciseId"], exercise["id"], "the run names its exercise");
+    assert_eq!(run["correct"], item_count, "the core scored every answer");
+    assert_eq!(run["total"], item_count);
+    assert_eq!(run["accuracy"], 1.0, "every answer was right");
+    assert!(run["at"].as_str().is_some(), "the run is stamped");
+
+    let sessions = invoke(&webview, "list_exercise_sessions", json!({ "limit": 10 }))
+        .expect("the sessions are listed");
+    let sessions = sessions.as_array().expect("the sessions are an array");
+    assert_eq!(sessions.len(), 1, "the session is listed");
+    let session = &sessions[0];
+    assert_eq!(session["template"], "perception", "the template is named");
+    assert_eq!(session["kind"], exercise["kind"], "the kind is named");
+    assert_eq!(session["exerciseId"], exercise["id"], "the exercise is named");
+    assert_eq!(
+        session["result"]["correct"], item_count,
+        "the result comes back as it was scored"
+    );
+    assert_eq!(
+        session["parameters"]["id"], exercise["id"],
+        "the exercise is stored as the parameters"
+    );
+    assert!(session["at"].as_str().is_some(), "the session is stamped");
+    assert!(
+        session.get("exercise_id").is_none(),
+        "the row has no snake_case key: {session}"
+    );
+}
+
+/// A wrong answer is scored wrong: the run the core returns is the score of what the learner
+/// chose, not of what the key says.
+#[test]
+fn a_wrong_answer_over_ipc_is_scored_wrong() {
+    let folder = tempfile::tempdir().expect("a temporary folder");
+    let app = mock_exercise_app(folder.path());
+    let webview = mock_webview(&app);
+
+    let exercises = invoke(&webview, "perception_exercises", json!({}))
+        .expect("the exercises answer");
+    let exercise = &exercises.as_array().expect("an array")[0];
+    let answers: Vec<Value> = exercise["items"]
+        .as_array()
+        .expect("the items are an array")
+        .iter()
+        .map(|item| {
+            let right = item["stimulusOptions"][0].as_u64().unwrap_or(0) as usize;
+            let wrong = if right == 0 { 1 } else { 0 };
+            json!({ "itemId": item["id"], "play": 0, "choice": wrong })
+        })
+        .collect();
+
+    let run = invoke(
+        &webview,
+        "record_exercise_session",
+        json!({ "exercise": exercise, "answers": answers }),
+    )
+    .expect("the run is recorded");
+
+    assert_eq!(run["correct"], 0, "every answer was wrong: {run}");
+    assert_eq!(run["accuracy"], 0.0);
+    assert_eq!(run["items"][0]["correct"], false);
+}
+
+/// The mock app for the measurement, with the measurement's own command registered.
+fn mock_measure_app() -> tauri::App<tauri::test::MockRuntime> {
+    tauri::test::mock_builder()
+        .invoke_handler(tauri::generate_handler![crate::measure_attempt])
+        .build(tauri::test::mock_context(tauri::test::noop_assets()))
+        .expect("the mock app builds")
+}
+
+/// A synthetic capture of one vowel with a silence around it, as base64 of little-endian f32 —
+/// the shape the client hands the measurement over in.
+///
+/// IT IS BUILT BY HAND: a pulse train through two resonators, at the formants of the vowel, so
+/// the capture carries a vowel the measurement can find.
+fn synthetic_capture() -> String {
+    let sr = 16_000f64;
+    let n = (0.4 * sr).round() as usize;
+    let period = (sr / 220.0).round() as usize;
+    let bands = [(623.0f64, 70.0f64, 1.0f64), (1714.0, 110.0, 0.8)];
+    let mut states = [[0.0f64; 2]; 2];
+    let mut samples: Vec<f32> = vec![0.0; (0.2 * sr).round() as usize];
+    for i in 0..n {
+        let excitation = if i % period == 0 { 1.0 } else { 0.0 };
+        let mut value = 0.0;
+        for (k, (freq, bandwidth, gain)) in bands.iter().enumerate() {
+            let r = (-std::f64::consts::PI * bandwidth / sr).exp();
+            let theta = 2.0 * std::f64::consts::PI * freq / sr;
+            let b = 2.0 * r * theta.cos();
+            let c = -r * r;
+            let y = excitation + b * states[k][0] + c * states[k][1];
+            states[k][1] = states[k][0];
+            states[k][0] = y;
+            value += gain * y;
+        }
+        samples.push(value as f32);
+    }
+    let peak = samples.iter().fold(0.0f32, |m, s| m.max(s.abs())).max(1e-9);
+    let mut samples: Vec<f32> = samples.iter().map(|s| s / peak * 0.5).collect();
+    samples.extend(vec![0.0; (0.2 * sr).round() as usize]);
+    let bytes: Vec<u8> = samples.iter().flat_map(|s| s.to_le_bytes()).collect();
+    drill_core::measure::encode_base64(&bytes)
+}
+
+/// THE MEASUREMENT OVER IPC ANSWERS THE FRONTEND'S SHAPE: the camelCase keys the TypeScript
+/// contract declares, and the numbers the drill draws.
+#[test]
+fn a_measurement_over_ipc_answers_the_frontend_shape() {
+    let app = mock_measure_app();
+    let webview = mock_webview(&app);
+
+    let measurement = invoke(
+        &webview,
+        "measure_attempt",
+        json!({
+            "samples": synthetic_capture(),
+            "sampleRate": 16_000,
+            "word": "bad",
+            "body": "male",
+        }),
+    )
+    .expect("the measurement answers");
+
+    assert!(measurement.is_object(), "the answer is an object: {measurement}");
+    for key in [
+        "sampleRate",
+        "durationS",
+        "samples",
+        "trimmedLeadS",
+        "trimmedTailS",
+        "trimmedInnerS",
+        "frames",
+        "peaks",
+        "phones",
+        "targetIpa",
+        "heardIpa",
+        "extras",
+        "missing",
+        "stressOff",
+        "reason",
+    ] {
+        assert!(
+            measurement.get(key).is_some(),
+            "the answer must have {key}: {measurement}"
+        );
+    }
+
+    let phones = measurement["phones"]
+        .as_array()
+        .unwrap_or_else(|| panic!("phones is an array: {measurement}"));
+    assert_eq!(phones.len(), 3, "the word has three phones: {phones:?}");
+    for phone in phones {
+        assert!(
+            phone["ipa"].as_str().is_some(),
+            "the phone names its IPA: {phone}"
+        );
+        assert!(
+            phone["kind"].as_str().is_some(),
+            "the phone names its kind: {phone}"
+        );
+        assert!(
+            phone.get("measured").is_some(),
+            "the phone carries its measurement: {phone}"
+        );
+        assert!(
+            phone.get("durationS").is_some(),
+            "the phone carries its duration: {phone}"
+        );
+    }
+
+    // THE VOWEL WAS MEASURED: the capture carries a vowel, and the measurement found it.
+    let vowel = &phones[1];
+    assert_eq!(vowel["ipa"], "æ", "the middle phone is the vowel: {vowel}");
+    let f1 = vowel["measured"]["f1"].as_f64().expect("F1 was measured");
+    let f2 = vowel["measured"]["f2"].as_f64().expect("F2 was measured");
+    assert!(
+        (f1 - 623.0).abs() < 623.0 * 0.2,
+        "F1 must be near the vowel's: {f1}"
+    );
+    assert!(
+        (f2 - 1714.0).abs() < 1714.0 * 0.2,
+        "F2 must be near the vowel's: {f2}"
+    );
+    assert!(!vowel["off"].as_bool().expect("the phone is flagged"), "the vowel is the right one");
+    assert!(
+        measurement["reason"].is_null(),
+        "the attempt was measured: {measurement}"
+    );
+    assert_eq!(
+        measurement["heardIpa"], measurement["targetIpa"],
+        "the learner said the target's own vowel: {measurement}"
+    );
+
+    assert!(
+        measurement["heardIpa"].as_str().is_some(),
+        "the reading is there: {measurement}"
+    );
+    assert!(
+        measurement["samples"].as_str().is_some(),
+        "the trimmed audio comes back: {measurement}"
+    );
+}
+
+/// A CAPTURE THAT IS NOT BASE64 IS AN ERROR OVER IPC, NOT A PANIC.
+#[test]
+fn a_capture_that_is_not_base64_is_an_error_over_ipc() {
+    let app = mock_measure_app();
+    let webview = mock_webview(&app);
+
+    let error = invoke(
+        &webview,
+        "measure_attempt",
+        json!({
+            "samples": "not base64!",
+            "sampleRate": 16_000,
+            "word": "about",
+            "body": "female",
+        }),
+    )
+    .expect_err("a capture that is not base64 is an error");
+
+    assert!(error.is_string(), "the error is a string: {error}");
+}
+
+/// THE ARGUMENT NAMES ARE CAMEL CASE: the Rust argument is `sample_rate`; the frontend sends
+/// `sampleRate`, and only that.
+#[test]
+fn the_measurement_argument_names_are_camel_case() {
+    let app = mock_measure_app();
+    let webview = mock_webview(&app);
+
+    let error = invoke(
+        &webview,
+        "measure_attempt",
+        json!({
+            "samples": synthetic_capture(),
+            "sample_rate": 16_000,
+            "word": "about",
+            "body": "female",
+        }),
+    )
+    .expect_err("the snake_case argument name is not accepted");
+    assert!(error.is_string(), "the error is a string: {error}");
 }
