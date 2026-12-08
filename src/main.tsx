@@ -28,7 +28,7 @@ async function start(container: HTMLElement): Promise<void> {
   } catch (error: unknown) {
     ReactDOM.createRoot(container).render(
       <div className="shell-error">
-        <h1>Phoneme Coach</h1>
+        <h1>Mimona</h1>
         <p>The engine did not start, so there is nothing to show.</p>
         <pre>{error instanceof Error ? error.message : String(error)}</pre>
       </div>,

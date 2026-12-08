@@ -26,7 +26,7 @@ class Boundary extends Component<{ children: ReactNode }, { message: string | nu
     if (this.state.message !== null) {
       return (
         <div className="shell-error">
-          <h1>Phoneme Coach</h1>
+          <h1>Mimona</h1>
           <p>The app could not start.</p>
           <pre>{this.state.message}</pre>
         </div>
@@ -80,7 +80,7 @@ export default function App() {
     <Boundary>
       <div className="shell">
         <header className="shell-bar">
-          <h1 className="shell-brand">Phoneme Coach</h1>
+          <h1 className="shell-brand">Mimona</h1>
           <div className="shell-templates" role="radiogroup" aria-label="Exercise template">
             <Chip
               className="shell-chip"
