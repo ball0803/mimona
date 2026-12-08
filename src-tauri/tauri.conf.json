@@ -1,8 +1,8 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
-  "productName": "Phoneme Coach",
+  "productName": "Mimona",
   "version": "0.1.0",
-  "identifier": "app.phoneme.coach",
+  "identifier": "app.mimona",
   "build": {
     "frontendDist": "../dist",
     "devUrl": "http://localhost:1420",
@@ -12,7 +12,7 @@
   "app": {
     "windows": [
       {
-        "title": "Phoneme Coach",
+        "title": "Mimona",
         "width": 1280,
         "height": 860,
         "minWidth": 900,
