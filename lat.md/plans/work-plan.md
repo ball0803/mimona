@@ -20,7 +20,7 @@ assessment of what the code does against the platform vision is in
 | T0.2 | Clone Chimera, `git checkout bd269c5d13e9dd04c099eec5fff769ccc5f52c43` | — | `git rev-parse HEAD` matches | done — vendored at `vendor/chimera-vocal-synth` |
 | T0.3 | `cargo build --release -p chimera-cli` | T0.2 | binary runs `--help` | done — 68 s build |
 | T0.4 | Scaffold the Tauri v2 app: Rust core + React frontend, **Tauri ≥ 2.12** | T0.2 | `tauri build` produces a Linux binary | done — CLI 2.13.0; the core compiles and its tests pass |
-| T0.5 | Install the Android toolchain: SDK, NDK, JDK 17; `tauri android init` | T0.4 | `tauri android build` produces an APK | done — JDK 21, NDK r27c, `android init` generated `src-tauri/gen/android/phoneme_coach`, and `--debug --apk` built `app-universal-debug.apk` (554 MB, four ABIs) |
+| T0.5 | Install the Android toolchain: SDK, NDK, JDK 17; `tauri android init` | T0.4 | `tauri android build` produces an APK | done — JDK 21, NDK r27c, `android init` regenerated `src-tauri/gen/android` for the package `app.mimona`, and `--debug --apk` built `app-universal-debug.apk` (611 MB, four ABIs) |
 | T0.6 | Smoke test `render speech`; confirm the `ipa@t0` marks match the `Plan` | T0.3 | identical onsets, 48 kHz WAV | done — `æ@0.110 b@0.255 a@0.336 ʊ@0.451 t@0.546`, 48 kHz mono |
 | T0.7 | Write the target spec schema as a JSON Schema | T0.6 | every curriculum phoneme validates | done — `schemas/target-spec.schema.json` |
 | T0.8 | `pip install fastapi uvicorn python-multipart`; create a `uv` Python 3.12 venv for the service | — | the service imports | done — `uv venv --python 3.12` at `.venv` holds fastapi 0.165.2, uvicorn 0.55.0 and python-multipart; all three import |

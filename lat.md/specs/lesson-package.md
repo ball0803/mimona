@@ -388,7 +388,7 @@ and never written to the scorecard.
   "version": 1,
   "kind": "lesson",
   "language": "en",
-  "pack": { "id": "phoneme-coach.pack.en", "version": "0.1.0" },
+  "pack": { "id": "mimona.pack.en", "version": "0.1.0" },
   "contract": { "targetSpec": 2, "scorecard": 1 },
 
   "stage": 2,
@@ -475,7 +475,7 @@ on the dimensions the reference can carry, with the rest excluded and the reason
   "version": 1,
   "kind": "lesson",
   "language": "en",
-  "pack": { "id": "phoneme-coach.pack.en", "version": "0.1.0" },
+  "pack": { "id": "mimona.pack.en", "version": "0.1.0" },
   "contract": { "targetSpec": 2, "scorecard": 1 },
 
   "stage": 3,
@@ -759,7 +759,7 @@ actually score, spell or transfer today.
   "kind": "lesson",
 
   "language": "en",                           // [real] target contract v2 `language` (D8, P1.2)
-  "pack": { "id": "phoneme-coach.pack.en", "version": "0.1.0" },  // [real] target contract v2 `pack` (P1.2)
+  "pack": { "id": "mimona.pack.en", "version": "0.1.0" },  // [real] target contract v2 `pack` (P1.2)
   "contract": { "targetSpec": 2, "scorecard": 1 },               // [new] P4.2
 
   "stage": 4,                                 // [new] P4.6 — stage 4, "syllables and words"

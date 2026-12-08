@@ -142,7 +142,7 @@ What was established, by running the tool rather than guessing:
 | --- | --- |
 | `agent-desktop status` | accessibility **granted**, AT-SPI bus reachable, surfaces listed |
 | `agent-desktop launch` | window registered, `accessible: true`, correct bounds and title |
-| `agent-desktop snapshot` | the window chrome is exposed — `button "Close"`, `statictext "Phoneme Coach"` — but the web document's contents are **not**; the tree stays `complete: false`, `truncated: true` |
+| `agent-desktop snapshot` | the window chrome is exposed — `button "Close"`, `statictext "Mimona"` — but the web document's contents are **not**; the tree stays `complete: false`, `truncated: true` |
 | `agent-desktop find --text buttercup` | saw 21 web wrapper nodes once, then the reads never stabilise (`native_read_failures`, `deadline_exhausted`); never resolves |
 | `agent-desktop screenshot --app` | `PLATFORM_NOT_SUPPORTED` — a single window cannot be captured on a **Wayland** session, even when the app itself runs on X11 |
 | `agent-desktop screenshot` (display) | `PERM_DENIED` — the desktop portal's screenshot dialog needs a human to accept it |
@@ -164,7 +164,7 @@ WEBKIT_DISABLE_COMPOSITING_MODE=1 \
 WEBKIT_DISABLE_DMABUF_RENDERER=1 \
 LIBGL_ALWAYS_SOFTWARE=1 \
 ATK_BRIDGE=atspi \
-./src-tauri/target/release/phoneme-coach
+./src-tauri/target/release/mimona
 ```
 
 `GDK_BACKEND=x11` is required because the compositor is Wayland and WebKit's GBM path fails on
@@ -210,7 +210,7 @@ Nothing in the task-critical set. The service environment is complete in `.venv`
 Android SDK, NDK and JDK are in place.
 
 ```bash
-cd /home/camel/Desktop/Project/phoneme-coach
+cd /home/camel/Desktop/Project/mimona
 uv venv --python 3.12 .venv
 uv pip install --python .venv/bin/python fastapi 'uvicorn[standard]' python-multipart
 # the alignment stack, CPU-only so no CUDA wheels are pulled
