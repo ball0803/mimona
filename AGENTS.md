@@ -1,4 +1,4 @@
-# Phoneme Coach — Agent Orientation
+# Mimona — Agent Orientation
 
 Read this before changing anything. The knowledge graph in `lat.md/` is the source of truth for
 what this project is, what has been decided, and what has been built.

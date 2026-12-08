@@ -1,8 +1,8 @@
-# Phoneme Coach Knowledge Graph
+# Mimona Knowledge Graph
 
-Canonical knowledge graph for Phoneme Coach: an ELSA-style pronunciation coach built on the Chimera physical-model voice synthesiser, and the long-term direction that turns it into a language-independent platform.
+Canonical knowledge graph for Mimona: an ELSA-style pronunciation coach built on the Chimera physical-model voice synthesiser, and the long-term direction that turns it into a language-independent platform.
 
-> The canonical knowledge graph for Phoneme Coach. Every section id and wiki link resolves from this root, `lat.md/lat.md`.
+> The canonical knowledge graph for Mimona. Every section id and wiki link resolves from this root, `lat.md/lat.md`.
 
 - [[README]] — Entry point, reading order and conventions
 - [[agents]] — The house rules for anyone changing this codebase

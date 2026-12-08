@@ -1,4 +1,4 @@
-# Agent rules for Phoneme Coach
+# Agent rules for Mimona
 
 The rules that govern work in this repository. They are part of the graph so a future session can read them without a human re-explaining.
 

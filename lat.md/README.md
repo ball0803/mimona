@@ -1,6 +1,6 @@
-# Phoneme Coach knowledge graph
+# Mimona knowledge graph
 
-Entry point for the Phoneme Coach knowledge graph — the research, the architecture decisions, the contracts, and the plan, written as cross-linked markdown.
+Entry point for the Mimona knowledge graph — the research, the architecture decisions, the contracts, and the plan, written as cross-linked markdown.
 
 Every section below belongs to the graph. Section ids and wiki links resolve from the graph root, [[lat.md/lat.md]]. Source files link back into the graph with `// @lat: [[section-id]]` comments, so the graph stays anchored to the code it describes.
 
@@ -20,7 +20,7 @@ Read the section that matches the task at hand rather than the whole graph — e
 
 What the app does, in one paragraph: hear a target, record yourself, see how you differ from a native speaker.
 
-Phoneme Coach teaches English pronunciation by letting a learner hear a target word, record
+Mimona teaches English pronunciation by letting a learner hear a target word, record
 themselves, and see exactly how their articulators and formants differ from a native speaker's.
 Chimera supplies the target audio, the exact phoneme timings, the vowel formant targets, and the
 articulator coordinates; the app scores the learner against real native-speaker norms rather
