@@ -239,7 +239,7 @@ export async function installWasmEngine(): Promise<void> {
 
   window.__TAURI_INTERNALS__ = { invoke };
   console.info(
-    `phoneme-coach: the browser is running the drill's own engine, compiled to WebAssembly (${POOL_SIZE} engines)`,
+    `mimona: the browser is running the drill's own engine, compiled to WebAssembly (${POOL_SIZE} engines)`,
   );
 }
 

@@ -57,7 +57,7 @@ const coreManifests = [
  */
 function enginePlugin(): Plugin {
   return {
-    name: "phoneme-coach-engine",
+    name: "mimona-engine",
     apply: "serve",
     configureServer(server) {
       server.middlewares.use("/drill.wasm", (_req, res, next) => {
@@ -96,7 +96,7 @@ function enginePlugin(): Plugin {
  */
 function engineRebuildPlugin(): Plugin {
   return {
-    name: "phoneme-coach-engine-rebuild",
+    name: "mimona-engine-rebuild",
     apply: "serve",
     configureServer(server) {
       let building = false;
