@@ -1,5 +1,5 @@
 [package]
-name = "phoneme-coach"
+name = "mimona"
 version = "0.1.0"
 description = "ELSA-style English pronunciation coach on the Chimera voice synthesiser"
 edition = "2021"
@@ -7,7 +7,7 @@ rust-version = "1.82"
 license = "MIT"
 
 [lib]
-name = "phoneme_coach_lib"
+name = "mimona_lib"
 crate-type = ["staticlib", "cdylib", "rlib"]
 
 [build-dependencies]
