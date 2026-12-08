@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://app.phoneme.coach/schemas/target-spec.schema.json",
-  "title": "Phoneme Coach target spec",
+  "$id": "https://mimona.app/schemas/target-spec.schema.json",
+  "title": "Mimona target spec",
   "description": "What the app knows about the thing the learner is asked to say: the audio, the exact phoneme timings, and the model's own parameters for those phonemes. Produced by the Rust core from one Chimera Plan, so the three cannot disagree.",
   "type": "object",
   "required": ["version", "word", "body", "sampleRate", "totalDurationS", "phonemes"],
