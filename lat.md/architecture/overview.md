@@ -1,6 +1,6 @@
 # System overview
 
-Phoneme Coach in one page: a Tauri client that owns synthesis and capture, and a scoring service that owns alignment, measurement and reference norms.
+Mimona in one page: a Tauri client that owns synthesis and capture, and a scoring service that owns alignment, measurement and reference norms.
 
 > Components, their boundaries, and the end-to-end flow of one learner attempt.
 

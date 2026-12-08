@@ -1,6 +1,6 @@
 # Architecture
 
-The system design of Phoneme Coach: a Tauri client wrapping Chimera's Rust core and its React UI, a scoring service, and the one tab we keep. Each document here owns the how behind a decision recorded in [[lat.md/adr/adr]].
+The system design of Mimona: a Tauri client wrapping Chimera's Rust core and its React UI, a scoring service, and the one tab we keep. Each document here owns the how behind a decision recorded in [[lat.md/adr/adr]].
 
 > Eight documents: the system overview, the client, the core, the scoring service, the drill surface, the exercise runtime, the learner store, and the data flow.
 

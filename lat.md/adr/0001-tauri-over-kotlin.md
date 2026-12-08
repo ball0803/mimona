@@ -3,7 +3,7 @@
 **Status:** Accepted
 
 **Context.**
-Phoneme Coach must ship on **Linux** and **Android** from one codebase. The user offered two
+Mimona must ship on **Linux** and **Android** from one codebase. The user offered two
 shapes: Tauri (React + Rust) or Kotlin, and left the choice to us.
 
 Three facts decide it. First, Chimera's entire UI is already React 19 + TypeScript + Vite and
@@ -24,7 +24,7 @@ codebases and two UIs. Every one of Chimera's components would have to be rewrit
 first feature could exist.
 
 **Decision.**
-We will build Phoneme Coach as a **Tauri v2 application**: a Rust core wrapping Chimera's
+We will build Mimona as a **Tauri v2 application**: a Rust core wrapping Chimera's
 crates, with Chimera's own React + TypeScript UI as the frontend, shipping to **Linux** and
 **Android** from one codebase.
 
