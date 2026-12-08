@@ -10,7 +10,7 @@ pinned commit `bd269c5d13e9dd04c099eec5fff769ccc5f52c43` of
 ## What the tree is now
 
 The vendored Chimera was a physical-model voice synthesiser: a Rust engine in an AudioWorklet with
-Play / Speak / Sing / Bestiary / Beatbox over it. Phoneme Coach keeps the drill's half of it — the
+Play / Speak / Sing / Bestiary / Beatbox over it. Mimona keeps the drill's half of it — the
 vocal tract drawing, the vowel space, the spectrum views and the design system — and takes
 everything else from the app's Rust core over Tauri IPC. The tree therefore carries **no WASM, no
 audio worklet, no plugin bridge and no 3D head**: the geometry comes from the Rust core
@@ -21,7 +21,7 @@ WebAssembly.
 
 ## How to audit the trim
 
-From the app root (`phoneme-coach/`):
+From the app root (`mimona/`):
 
 ```bash
 npm run typecheck:frontend          # tsc --noEmit --project vendor/chimera-vocal-synth/tsconfig.json
