@@ -1,6 +1,6 @@
 # Architecture Decision Records
 
-The settled forks in Phoneme Coach, each recorded once with its rationale and its consequences. New decisions append a new file; a changed decision supersedes the old one rather than editing it.
+The settled forks in Mimona, each recorded once with its rationale and its consequences. New decisions append a new file; a changed decision supersedes the old one rather than editing it.
 
 > One file per decision, in Nygard format: Context, Decision, Consequences, Status. Immutable once Accepted.
 
@@ -16,6 +16,7 @@ The settled forks in this project, each with its status and the document that ow
 - [[0007-browser-preview-replays-per-body-renders]] — The browser preview replays the engine's own per-body renders; only the app renders a continuous body
 - [[0008-browser-preview-runs-the-drills-own-core]] — The browser preview runs the drill's own core, compiled to WebAssembly
 - [[0009-the-engine-measures-the-learners-attempt]] — The engine measures the learner's own attempt, and the IPA reading is aligned to the target
+- [[0010-mimona]] — The product is called Mimona
 
 
 | # | Decision | Status | Owning doc |
@@ -29,6 +30,7 @@ The settled forks in this project, each with its status and the document that ow
 | [0007](0007-browser-preview-replays-per-body-renders.md) | The browser preview replays the engine's own per-body renders; only the app renders a continuous body | Superseded by ADR-0008 | [[lat.md/architecture/drill-surface]] |
 | [0008](0008-browser-preview-runs-the-drills-own-core.md) | The browser preview runs the drill's own core, compiled to WebAssembly | Accepted | [[lat.md/architecture/drill-surface]] |
 | [0009](0009-the-engine-measures-the-learners-attempt.md) | The engine measures the learner's own attempt, and the IPA reading is aligned to the target | Accepted | [[lat.md/architecture/drill-surface]] |
+| [0010](0010-mimona.md) | The product is called Mimona | Accepted | [[lat.md/product/product]] |
 
 ## Rules of this log
 
